@@ -2,8 +2,7 @@
 
 Mirrors `model_sheet.tscn -- names=<asset> headings=1 pitch=<p> ground=<0|1>`: eight headings in one row per asset,
 3.2 m apart, the same orthographic camera, sun, ambient light, background and linear tone mapping, 1600x900.
-Both sides load the same .glb, so a difference means the export or a material translates badly (see
-docs/art-direction/mockup-flow.md, step 5).
+Both sides load the same .glb, so a difference means the export or a material translates badly.
 
 Run through the compute wrapper (fast lane):
   powershell -NoProfile -File tools/local-compute.ps1 -Label "#N blender views" -Exe blender -ArgList

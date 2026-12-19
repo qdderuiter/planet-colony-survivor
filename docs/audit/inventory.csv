@@ -1,0 +1,32 @@
+path_at_8233b47,bytes,restatement_lines,enforceable_lines,judgment_lines,explicit_reads,disposition
+.claude/skills/asset-pipeline/SKILL.md,6060,12-18 25-32 45-48 60-61,10-11 33-37 38-44 49-54 62-62,1-9 19-24 55-56 57-59,0,drop
+.github/ISSUE_TEMPLATE/claude.md,1272,1-7,8-14 19-22 29-31,15-18 23-28,0,fixed context
+.github/ISSUE_TEMPLATE/codex.md,3593,1-7,8-15 20-20 24-25 32-35 40-40 44-46,16-19 21-23 26-31 36-39 41-43,0,fixed context
+.github/ISSUE_TEMPLATE/gemini.md,1172,1-7,8-14 19-22 29-31,15-18 23-28,0,fixed context
+.github/pull_request_template.md,814,,5-13 17-18,1-4 14-16,0,fixed context
+AGENTS.md,3581,1-4 21-21 24-26,11-16 17-20 27-27 28-28 29-29,5-10 22-23 30-30,9,domain
+CHANGELOG.md,23949,1-141,,,0,fixed context
+CLAUDE.md,411,1-2 6-6,,3-5,0,domain
+COLLABORATION.md,9792,1-4 30-41 44-53,21-24 27-29 42-43 58-63 66-68 70-71 74-76,5-14 15-20 25-26 54-57 64-65 69-69 72-73,3,drop
+README.md,16653,7-82 83-113 114-133 134-170 179-182,171-178,1-6,0,fixed context
+docs/art-direction/README.md,8089,69-82,46-47 52-52 57-58,1-14 15-26 27-45 48-51 53-56 59-68,0,drop
+docs/art-direction/deposits/README.md,2395,12-30,31-42,1-11,0,drop
+docs/art-direction/machines/README.md,3566,1-18 56-67,38-55,19-37,0,drop
+docs/art-direction/meadow/README.md,3026,1-4,5-28,29-55,0,drop
+docs/art-direction/mockup-flow.md,14219,,11-22 23-46 99-105 106-151 152-174 190-199,1-10 47-88 89-98 175-189 200-206,0,drop
+docs/benchmark-workflow.md,3905,7-14 36-87,15-28,1-6 29-35,0,drop
+docs/coordinator.md,6600,13-15,5-8 9-12 19-23 31-33 35-36 41-42 43-46,1-4 16-18 24-30 34-34 37-40,0,drop
+docs/plan-3d-port.md,4496,22-30,14-21,1-13 31-44 45-46,0,drop
+docs/plan-colony-log.md,6996,7-13 14-54 55-61 62-64,65-67,1-6 68-69,0,drop
+docs/plan-menu-style.md,7558,7-9 10-47,51-53,1-6 48-50,0,drop
+docs/plan-next-features.md,8570,8-12,80-81,1-7 13-79,0,drop
+docs/plan-organic-map.md,19924,8-19 20-86 87-128 129-137,138-149,1-7 150-169,0,drop
+docs/plan-production.md,29562,18-26 27-137 161-163 212-257,138-160 164-176,1-17 177-211,0,drop
+docs/plan-realistic-minerals.md,16959,12-19,23-118,1-11 20-22 119-123,0,drop
+docs/plan-remove-oxygen.md,2475,8-32,,1-7,0,drop
+docs/plan-save-load.md,6729,7-35,36-44,1-6 45-50,0,drop
+docs/plan-visual-target.md,5951,17-23,34-45,1-16 24-33 46-72,0,drop
+docs/plan-workflow.md,5234,7-16,17-29,1-6 30-39 40-56,0,drop
+docs/playtest-first-ten-minutes.md,9728,16-40 85-145,,1-15 41-84,0,drop
+docs/validation-p1-meadow.md,7006,11-20 21-48 49-60 76-79,61-75,1-10 80-111,0,drop
+spike3d/README.md,2747,5-15,,1-4 16-31,0,fixed context

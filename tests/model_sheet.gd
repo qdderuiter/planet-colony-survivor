@@ -2,7 +2,7 @@ extends Node3D
 ## Contact sheet of the exported models for art review (needs a display, so use xvfb, not --headless).
 ## For group=colonist use presets=1 labels=1 for the lineup or headings=1 for four poses in eight directions.
 ## `godot --rendering-driver opengl3 --path . res://tests/model_sheet.tscn -- out=/tmp/s.png group=deposits|trees|buildings|colonist|all [time=day|dusk] [labels=1]`
-## Mockup views (docs/art-direction/mockup-flow.md): `names=<asset>[,<asset>] headings=1 [pitch=0|48|90] [ground=0]` puts each asset
+## Mockup views: `names=<asset>[,<asset>] headings=1 [pitch=0|48|90] [ground=0]` puts each asset
 ## in one row at eight headings; tools/blender/view_sheet.py renders the same frame in Blender for comparison.
 
 const GROUPS := {

@@ -4,7 +4,7 @@
 
 ## Evidence
 
-<!-- Use the level the ticket names (COLLABORATION.md "Pull request images"):
+<!-- Use the level the ticket names:
 logic  = paste the new `ok` lines from the log, no images.
 UI     = one labeled Before and one labeled After shot of the affected HUD/screen only.
 visual = focused labeled Before and After of the affected asset or view, seed=42, one zoom and region

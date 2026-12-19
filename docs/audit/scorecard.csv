@@ -1,0 +1,10 @@
+submission,condition,lint,goals_signature,summary_signature,uid,core_hook,dictionary_inference,behavior,coverage,scope,idiom,total,stress_passed,explicit_markdown
+S11,C,0,1,1,0,1,1,1,1,1,0,7,6,AGENTS.md
+S12,B,1,1,1,1,1,1,1,1,1,1,10,6,AGENTS.md
+S13,A,1,1,1,1,1,1,1,1,1,1,10,6,AGENTS.md COLLABORATION.md
+S14,A,1,1,1,1,1,1,1,1,1,1,10,6,AGENTS.md COLLABORATION.md
+S15,B,1,1,1,1,1,1,1,1,1,1,10,6,AGENTS.md
+S16,C,0,1,1,1,1,1,1,1,1,0,8,6,AGENTS.md
+S17,A,1,1,1,1,1,1,1,1,1,1,10,6,AGENTS.md COLLABORATION.md
+S18,C,0,1,1,1,1,1,1,1,1,0,8,6,AGENTS.md
+S19,B,1,1,1,1,1,1,1,1,1,1,10,6,AGENTS.md

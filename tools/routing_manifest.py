@@ -1,7 +1,7 @@
 """Prints the routing overview of every open ticket as Markdown, straight from GitHub issues.
 
 Replaces the hand-kept docs/routing-manifest.md, which drifted from the labels it copied.
-Labels and milestones stay the source of truth (see docs/coordinator.md); this only reads them.
+Labels and milestones stay the source of truth; this only reads them.
 Usage: python tools/routing_manifest.py [--out routing.md]
 """
 import argparse

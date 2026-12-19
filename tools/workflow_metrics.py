@@ -2,7 +2,7 @@
 
 Reads merged PRs from GitHub (`gh` CLI) and, when present, the job history that tools/local-compute.ps1 writes.
 Usage: python tools/workflow_metrics.py --since 2026-12-13T06:00Z --until 2026-12-14T06:00Z
-Prints a Markdown report; docs/benchmark-workflow.md records the results and how to read them.
+Prints a Markdown report.
 """
 import argparse
 import json

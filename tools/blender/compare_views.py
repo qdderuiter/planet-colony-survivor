@@ -1,11 +1,11 @@
 """Compares two view sheets cell by cell: silhouette overlap, brightness, saturation and house-palette shares.
 
 Usage: python tools/blender/compare_views.py A.png B.png [--grid 8x1] [--grid-b 1x1] [--out tmp_compare.png]
-- Godot vs Blender (same frame, step 5 of docs/art-direction/mockup-flow.md): both sheets from
+- Godot vs Blender (same frame): both sheets from
   `model_sheet.tscn ... headings=1 ground=0` and `view_sheet.py ... --ground 0`, same --grid. Every metric applies.
-- Mockup vs render (step 4): pass the mockup as A with --grid 1x1 and the render as B with --grid-b 8x1. A mockup is
-  not pixel-aligned, so only the palette shares are compared; silhouettes are judged by eye against the checklist.
-Exit code 1 when a metric is outside its tolerance, so an agent can loop on it. The tolerances and why: see the doc.
+- Mockup vs render: pass the mockup as A with --grid 1x1 and the render as B with --grid-b 8x1. A mockup is
+  not pixel-aligned, so only the palette shares are compared; silhouettes are judged by eye.
+Exit code 1 when a metric is outside its tolerance, so an agent can loop on it.
 """
 import argparse
 import sys
@@ -22,7 +22,7 @@ BRIGHTNESS_TOL = 0.15  # relative mean-value (HSV V) difference; known-good max 
 SATURATION_TOL = 0.30  # relative mean-saturation difference; known-good max 0.26 (pitch 0) for the same reason
 SHARE_TOL = 0.10  # mockup mode: absolute difference per palette bucket (0.10 = 10 percentage points)
 ASPECT_TOL = 0.10  # mockup mode: relative difference of bounding-box height/width per view
-# House palette buckets (docs/art-direction/README.md, 60/30/10). Hue in degrees; S and V 0..1.
+# House palette buckets (60/30/10). Hue in degrees; S and V 0..1.
 ORANGE_HUE = (5.0, 40.0)
 CYAN_HUE = (170.0, 215.0)
 ACCENT_MIN_SAT = 0.40  # below this a pixel is a neutral (ivory or slate), whatever its hue

@@ -1,6 +1,6 @@
 # Planet Colony Survivor
 
-A cozy colony sim prototype (game logic in 2D, being ported to a 3D view, see `docs/plan-3d-port.md`) made with **Godot 4.8**. You crash-land on a lush alien planet, mine resources and build a colony.
+A cozy colony sim prototype with 2D simulation and a 3D view made with **Godot 4.8**. You crash-land on a lush alien planet, mine resources and build a colony.
 
 Design doc: https://claude.ai/artifact/M5513nLdChUeEf4Zft76mi
 
@@ -76,15 +76,15 @@ Check autoloads, dynamic script paths, signals and Blender entry points before r
 - **Waypoint beacons:** unlocked once you have made a power cell and a focus lens (Base tab; 6 iron plate, 2 glass, 4 copper wire), up to 8. Use a beacon to travel to the chosen one (Q picks it). A trip takes 1.5 s, costs 1 power cell per 40 cells from your inventory and has a 20 s cooldown. The destination needs a power link.
 - **Bonfire and festival:** the Bonfire (Base tab, unlocks with your first iron plate) costs 8 wood and 6 rock. With a bonfire and at least 3 settlers, a festival starts at 18:00 on every 10th day and lasts 3 game hours: settlers leave their machines and gather round the fire. Each one who got there earns a +3 mood thought for 2 days and leaves you a crystal in the crash pod. Use the bonfire during a festival to send everyone back to their routine (no rewards).
 - **Signal spire:** the goal building (Colony tab, unlocks with your first circuit; only one). Feed it frames, circuits, hull panels, power cells, lenses and isotope pellets; it then charges for 2 game days at 20 power and sends the signal, which makes a visitor arrive every day. Play continues.
-- **Balance check:** `godot --headless --path . res://tests/production_sim.tscn --fixed-fps 60` runs the production simulation (see `docs/plan-production.md`, section 10).
+- **Balance check:** `godot --headless --path . res://tests/production_sim.tscn --fixed-fps 60` runs the production simulation.
 
 The colonist, ores and trees are rendered in Blender; terrain and buildings are still placeholder, painted in code.
 
 ## 3D models
 
-See the [meadow kit](docs/art-direction/meadow/) for ground-cover dimensions, triangle counts and previews.
+See the [meadow kit](docs/art-direction/meadow/) for ground-cover previews.
 
-The game is moving to 3D (`docs/plan-3d-port.md`). `tools/blender/export_glb.py` turns the same generators
+`tools/blender/export_glb.py` turns the same generators
 into glTF models under `assets/models/`, headless, with no Blender install:
 
 ```
@@ -104,7 +104,7 @@ python -m venv /tmp/venv && /tmp/venv/bin/pip install bpy pillow numpy
   Compare `tests/perf_report.tscn` with `-- seed=42 meadow=1 frames=90` and the same options plus `far=1`.
 - Buildings and the drone (`building_models.py`) are original low-poly models. Part names carry hints: `anim_*`
   nodes are rotated by the game, `lamp_*` empties get an OmniLight3D, `emit_*` materials glow.
-  See the [machine palette](docs/art-direction/machines/) for shared finishes and bevel sizes.
+  See the [machine previews](docs/art-direction/machines/).
 - The colonist has `idle`, `walk` and `mine` animations, the pick as nodes `pick_*`, and recolour slots named
   `tint_suit__*`, `tint_visor__*`, `tint_accent__*` that `ModelLoader.tint_colonist` multiplies per preset.
 - Model paths: `Items.model_path()`, `Buildings.DEFS[id].model`, `Buildings.DRONE_MODEL`, `Characters.MODEL`.
@@ -165,8 +165,7 @@ for v in range(3):
 then `python tools/blender/pack_resources.py <out>/frames assets/resources` (needs Pillow and NumPy) writes
 `deposits.png` (13 x 3 cells of 448x512, rendered at 2x with a baked soil and grass mound) and
 `trees.png` (3 x 3 cells of 448x640). In game deposits are drawn at 0.2x and trees at 0.4x, so both
-match the colonist's scale and stay crisp when zoomed in. Resources are placed in organic clusters
-(see `docs/plan-organic-map.md`).
+match the colonist's scale and stay crisp when zoomed in. Resources are placed in organic clusters.
 
 ## Tests
 

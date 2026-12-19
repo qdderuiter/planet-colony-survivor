@@ -40,28 +40,12 @@ jobs:
     if: github.event_name != 'pull_request' || github.event.action != 'edited'
     runs-on: ubuntu-latest
     steps:
-      - name: Check for scratch screenshots or Python bytecode
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPO: ${{ github.repository }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
-        run: |
-          # Note: GitHub's pulls/{n}/files endpoint caps at 3000 files.
-          files=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[] | select(.status != "removed") | .filename') || {
-            echo "::error::Could not list PR #${PR_NUMBER} files."
-            exit 1
-          }
-          bad=$(printf '%s\n' "$files" | grep -E '(^|/)tmp_.*\.png(\.import)?$|(^|/)__pycache__/|\.pyc$' || true)
-          if [ -n "$bad" ]; then
-            echo "::error::Scratch screenshots or Python bytecode committed in this PR:"
-            echo "$bad"
-            exit 1
-          fi
-          echo "No scratch screenshots or .pyc files added."
-
       - uses: actions/checkout@v7
-        if: github.event_name == 'pull_request'
+
+      - name: Run repository hygiene checks and regression tests
+        run: |
+          python3 tools/lint_repo.py
+          python3 -m unittest discover -s tools -p "test_*.py"
 
       # tools/local-compute.ps1 gates every local Godot and Blender job, so a broken script stalls all agents.
       # It targets Windows PowerShell 5.1, but parsing and the analyzer's error rules work on Linux pwsh.
