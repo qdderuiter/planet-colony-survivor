@@ -13,21 +13,22 @@ const SUN_YAW := -135.0  # light travels toward the lower right of the screen
 const SUN_PITCH_DAY := -52.0
 const SUN_PITCH_LOW := -14.0
 const DAY_SUN := Color(1.0, 0.96, 0.88)  # crisp warm daylight key so ivory hulls stay clean white
-const GOLD_SUN := Color(1.0, 0.8, 0.5)  # the long golden hour from ~19:00
-const DUSK_SUN := Color(1.0, 0.62, 0.38)  # last light: warm orange, never brick red
-const GOLD_AT := 0.6  # daylight at which the sun is fully golden (about 19:48)
-const DUSK_AT := 0.15  # daylight at which the sun is fully orange
+const DAWN := preload("res://resources/grades/dawn.tres")
+const NOON := preload("res://resources/grades/noon.tres")
+const DUSK := preload("res://resources/grades/dusk.tres")
+const NIGHT := preload("res://resources/grades/night.tres")
+const TWILIGHT := 0.5  # GameClock.daylight traverses each half of its ramp in one hour.
+const TWILIGHT_SKY_MIX := 0.72  # retain blue overhead fill while the horizon changes hue
+const MIDDAY := 0.5  # fraction of a day
 const SUN_FADE_END := 0.7  # daylight above this keeps the sun at full energy; below it the sun eases out
 const MOON_COLOR := Color(0.58, 0.68, 1.0)
 const MOON_ENERGY := 0.44  # directional moonlight fill at full night; no shadows
 const MOON_PITCH := -38.0
 const MOON_YAW := 135.0  # from the opposite side of the sun so relief reads from both sides
 const MOON_FADE_END := 0.55  # daylight above this has no moon
-const EXPOSURE_FADE_END := 0.95  # eases exposure up through golden hour and dusk so sunset stays glowing
 const SUN_ENERGY := 1.34  # lifts sunlit ivory hulls (~195-208 sRGB) above the meadow midtones
 const DAY_SKY := Color(0.16, 0.46, 0.88)  # rich cyan-cerulean zenith so cast shadows cool toward emerald
 const DAY_SKY_HORIZON := Color(0.40, 0.68, 0.92)  # cool atmospheric horizon fill and water reflection
-const DUSK_SKY_HORIZON := Color(0.78, 0.54, 0.44)  # warm twilight band along the horizon at sunset
 const NIGHT_SKY := Color(0.20, 0.29, 0.64)  # moonlit night zenith for readable sky ambient
 const NIGHT_SKY_HORIZON := Color(0.30, 0.41, 0.76)  # soft indigo-blue night horizon fill
 const DAY_GROUND_HORIZON := Color(0.30, 0.48, 0.36)  # bounced meadow emerald onto vertical walls and foliage
@@ -50,11 +51,12 @@ const SHADOW_OPACITY := 0.82  # distinct cool cast shadows that still show grass
 const SHADOW_BIAS := 0.04  # small: no acne, but feet stay attached (no peter-panning)
 const SHADOW_NORMAL_BIAS := 1.2
 const TONEMAP_MODE := Environment.TONE_MAPPER_AGX
-const TONEMAP_EXPOSURE := 0.58  # calibrated for terrain lift + ivory hulls under AgX
-const NIGHT_EXPOSURE := 1.00  # lifts dusk and night (>= TONEMAP_EXPOSURE, eases down by EXPOSURE_FADE_END)
 const TONEMAP_WHITE := 2.15  # AgX white point so sunlit ivory roofs reach ~200 sRGB without clipping
 const AGX_CONTRAST := 1.34  # filmic midtone separation in log space (never clips the shadow toe)
 const SATURATION := 1.32  # restores rich botanical greens and warm orange accents after AgX inset
+# Leave room for debanding noise at both ends of the final display curve.
+const SHADOW_FLOOR := Color(0.025, 0.029, 0.04)
+const HIGHLIGHT_LIMIT := Color(0.97, 0.97, 0.97)
 const GLOW_INTENSITY := 0.35  # subtle bloom on emissive lamps without hazy wash on bright roofs
 const SSAO_RADIUS := 1.15  # metres, broad soft contact cushion around foundations and boots
 const SSAO_INTENSITY := 1.10  # soft contact grounding without crushing dark slate bases to black
@@ -83,6 +85,7 @@ var haze_color := Color.WHITE  # weather tint (Weather.haze); strength 0 = clear
 var haze_strength := 0.0
 var _daylight := 1.0
 var _cloud_shade := 0.0  # cloud mask at the camera focus, 0..1
+var _sky_twilight: Environment
 var _sky_light := -1.0  # last daylight baked into sky_mat
 var _sky_haze_color := Color.WHITE
 var _sky_haze_strength := -1.0
@@ -91,10 +94,14 @@ var _sky_haze_strength := -1.0
 ## Interpolates grade data without mutating either shared resource.
 static func blend_grades(from_grade: Environment, to_grade: Environment, weight: float) -> Environment:
 	var result := Environment.new()
+	_apply_grade(result, from_grade, to_grade, weight)
+	return result
+
+
+static func _apply_grade(result: Environment, from_grade: Environment, to_grade: Environment, weight: float) -> void:
 	var blend := clampf(weight, 0.0, 1.0)
 	result.ambient_light_color = from_grade.ambient_light_color.lerp(to_grade.ambient_light_color, blend)
 	result.tonemap_exposure = lerpf(from_grade.tonemap_exposure, to_grade.tonemap_exposure, blend)
-	return result
 
 
 func _ready() -> void:
@@ -128,12 +135,15 @@ func _ready() -> void:
 	env.ambient_light_sky_contribution = SKY_CONTRIBUTION
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = TONEMAP_MODE
-	env.tonemap_exposure = TONEMAP_EXPOSURE
 	env.tonemap_white = TONEMAP_WHITE
 	env.tonemap_agx_white = TONEMAP_WHITE
 	env.tonemap_agx_contrast = AGX_CONTRAST
 	env.adjustment_enabled = true
 	env.adjustment_saturation = SATURATION
+	var curve := GradientTexture1D.new()
+	curve.gradient = Gradient.new()
+	curve.gradient.colors = PackedColorArray([SHADOW_FLOOR, HIGHLIGHT_LIMIT])
+	env.adjustment_color_correction = curve
 	env.glow_enabled = true
 	env.glow_intensity = GLOW_INTENSITY
 	env.ssao_enabled = true  # Forward+ only; the Compatibility renderer ignores it
@@ -189,34 +199,42 @@ func set_haze(color: Color, strength: float) -> void:
 func set_daylight(light: float) -> void:
 	_daylight = light
 	var day := smoothstep(0.0, SUN_FADE_END, light)
-	var gold := GOLD_SUN.lerp(DAY_SUN, smoothstep(GOLD_AT, 1.0, light))
-	sun.light_color = DUSK_SUN.lerp(gold, smoothstep(DUSK_AT, GOLD_AT, light))
+	# Morning and evening share a daylight curve. Sample the clock even after a save jump.
+	var twilight := DAWN if GameClock.time_of_day() < MIDDAY else DUSK
+	if light < TWILIGHT:
+		_apply_grade(env, NIGHT, twilight, smoothstep(0.0, TWILIGHT, light))
+	else:
+		_apply_grade(env, twilight, NOON, smoothstep(TWILIGHT, 1.0, light))
+	var tint := env.ambient_light_color
+	sun.light_color = DAY_SUN * tint
 	sun.light_energy = SUN_ENERGY * day * (1.0 - CLOUD_SUN_DIM * _cloud_shade)
 	sun.shadow_enabled = day > 0.02
 	sun.rotation_degrees = Vector3(lerpf(SUN_PITCH_LOW, SUN_PITCH_DAY, light), SUN_YAW, 0.0)
 	moon.light_energy = MOON_ENERGY * (1.0 - smoothstep(0.0, MOON_FADE_END, light))
-	env.tonemap_exposure = lerpf(NIGHT_EXPOSURE, TONEMAP_EXPOSURE, smoothstep(0.0, EXPOSURE_FADE_END, light))
 	env.background_color = NIGHT_SKY.lerp(DAY_SKY, light)
-	env.ambient_light_color = NIGHT_AMBIENT.lerp(DAY_AMBIENT, light)
+	env.ambient_light_color = NIGHT_AMBIENT.lerp(DAY_AMBIENT, light) * tint
 	env.ambient_light_energy = lerpf(NIGHT_AMBIENT_ENERGY, DAY_AMBIENT_ENERGY, light)
 	if haze_strength > 0.0:
 		sun.light_color = sun.light_color.lerp(haze_color, haze_strength)
 		sun.light_energy *= 1.0 - HAZE_SUN_DIM * haze_strength
 		env.background_color = env.background_color.lerp(haze_color, haze_strength * HAZE_AMBIENT_MIX)
 		env.ambient_light_color = env.ambient_light_color.lerp(haze_color, haze_strength * HAZE_AMBIENT_MIX)
-	_update_sky(light)
+	_update_sky(light, twilight)
 
 
-func _update_sky(light: float) -> void:
+func _update_sky(light: float, twilight: Environment) -> void:
 	if absf(light - _sky_light) < SKY_UPDATE_STEP and is_equal_approx(haze_strength, _sky_haze_strength) \
-			and haze_color == _sky_haze_color:
+			and haze_color == _sky_haze_color and twilight == _sky_twilight:
 		return
 	_sky_light = light
+	_sky_twilight = twilight
 	_sky_haze_color = haze_color
 	_sky_haze_strength = haze_strength
-	var dusk_band := smoothstep(0.05, 0.4, light) * (1.0 - smoothstep(0.5, 0.92, light))
-	var top := NIGHT_SKY.lerp(DAY_SKY, light)
-	var horizon := NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, light).lerp(DUSK_SKY_HORIZON, dusk_band * 0.65)
+	# Keep the calibrated day and night skies at the ends of the two one-hour blends.
+	var band := smoothstep(0.0, TWILIGHT, light) - smoothstep(TWILIGHT, 1.0, light)
+	var hue := twilight.ambient_light_color
+	var top := NIGHT_SKY.lerp(DAY_SKY, light).lerp(hue, band * TWILIGHT_SKY_MIX)
+	var horizon := NIGHT_SKY_HORIZON.lerp(DAY_SKY_HORIZON, light).lerp(hue, band)
 	var ground_h := NIGHT_GROUND_HORIZON.lerp(DAY_GROUND_HORIZON, light)
 	var ground_b := NIGHT_GROUND_BOTTOM.lerp(DAY_GROUND_BOTTOM, light)
 	if haze_strength > 0.0:
