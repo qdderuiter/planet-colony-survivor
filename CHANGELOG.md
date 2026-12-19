@@ -5,12 +5,20 @@ Auto-generated from commits on `main`. No formal releases or tags are cut until 
 ## Unreleased
 
 ### Features
+- **ui:** show build ghost cost and missing items (#161) (#400) (2026-12-19, [`8a978fe`](https://github.com/qdderuiter/planet-colony-survivor/commit/8a978fec291096399d41e56125b8d14b4e7c3f78))
+- **ui:** add batched status lamps above machines (#368) (#403) (2026-12-19, [`a683b50`](https://github.com/qdderuiter/planet-colony-survivor/commit/a683b509697868ffe1f8f46387c6c4c8f2a00f97))
+- **production:** add raw_needs and used_in recipe helpers (#390) (#409) (2026-12-19, [`dd3f664`](https://github.com/qdderuiter/planet-colony-survivor/commit/dd3f664da5a42b294a6f3257de8ebd4479c3860c))
+- **art:** add colour grade presets and weather tint blending (#365) (#407) (2026-12-19, [`d2e8fa6`](https://github.com/qdderuiter/planet-colony-survivor/commit/d2e8fa6fbf9629f0a791f16122e0a3a0846c9f91))
+- **production:** deposit purity and Drill Mk2/Mk3 upgrades (#186) (#420) (2026-12-19, [`dfae179`](https://github.com/qdderuiter/planet-colony-survivor/commit/dfae179b1a7a7b19f9e76b55db761cd4c77e7c7f))
+- **production:** report five machine status states (#367) (#399) (2026-12-19, [`5f4f38c`](https://github.com/qdderuiter/planet-colony-survivor/commit/5f4f38c6ef1c7ff67258e5fd33f18b213da25d61))
+- **art:** smooth colonist stride, diagonal turns and stops (#433) (2026-12-19, [`f6034c4`](https://github.com/qdderuiter/planet-colony-survivor/commit/f6034c450c0353e77a6229c5e9f4efa220348755))
 - **art:** faceted grey, teal and brown boulders (#281) (#404) (2026-12-19, [`2d6b878`](https://github.com/qdderuiter/planet-colony-survivor/commit/2d6b8784629bb5809ab6d071e3e846eebd6f2093))
 - **logistics:** add waypoint beacons with fast travel (#230) (#401) (2026-12-19, [`0982e06`](https://github.com/qdderuiter/planet-colony-survivor/commit/0982e066d7dad2e5c4ad058d43eb1690af9ee5fd))
 - **art:** renew colonist rig, suit and pickaxe movement (#116) (#288) (2026-12-19, [`d0e34f5`](https://github.com/qdderuiter/planet-colony-survivor/commit/d0e34f5480da48639074c675e897d16220ad63b4))
 - **art:** building detail pass for solar, silo, smelter and battery (#282) (#402) (2026-12-19, [`6aa3192`](https://github.com/qdderuiter/planet-colony-survivor/commit/6aa3192602f792c5eca88a8d6075726aaaf117da))
 
 ### Fixes
+- **world:** make rocks findable at game start and name them Rock (#432) (2026-12-19, [`044dfdf`](https://github.com/qdderuiter/planet-colony-survivor/commit/044dfdf78308b2a58bd9cde763d55b987937f23c))
 - **test:** fix settler identity error and harden test runner (#353) (#426) (2026-12-19, [`1da79ac`](https://github.com/qdderuiter/planet-colony-survivor/commit/1da79ac55b1130105b122b5d557ccdc1b599e3ca))
 - **test:** free leaked main scene in _test_drag_undo to stop forage walk flake (#425) (2026-12-19, [`68bb938`](https://github.com/qdderuiter/planet-colony-survivor/commit/68bb93802d6bf2e632f46755603b0e4b4d949ab5))
 
@@ -130,12 +138,3 @@ Auto-generated from commits on `main`. No formal releases or tags are cut until 
 - Validate the integrated P1 meadow: perf report tool, perf=1 captures, order-independence and reload tests, validation doc (2026-12-13, [`0fdc4f9`](https://github.com/qdderuiter/planet-colony-survivor/commit/0fdc4f9c4f025e25d5126076291f0a0e4393d15b))
 - Playtest the first ten minutes: scripted sim, goal hints on the HUD, real menu names, reveal order, power and reward prompts (2026-12-13, [`4ed1fd6`](https://github.com/qdderuiter/planet-colony-survivor/commit/4ed1fd65d9069d162880022395e6b437e4aeef7b))
 - Drifting cloud shade: world-space mask on terrain and sun, tied to the game clock (2026-12-13, [`9b43811`](https://github.com/qdderuiter/planet-colony-survivor/commit/9b4381132950b0aa67f7b6f2cfb750636fbdc6f1))
-- Remove leftover merge markers from the screenshot header comment (2026-12-13, [`422ab0f`](https://github.com/qdderuiter/planet-colony-survivor/commit/422ab0f473de3b30eebcf01973a5cef313fed833))
-- Sort building rects for trails so placement order cannot change the yard (2026-12-13, [`880958d`](https://github.com/qdderuiter/planet-colony-survivor/commit/880958dbe4bc99686593c8cf5eb0bcef1aab68ac))
-- Refresh edge cover when the yard's soil tiles (trails included) change (2026-12-13, [`63060f4`](https://github.com/qdderuiter/planet-colony-survivor/commit/63060f47f318119fe0af72c485984e1449a66aa5))
-- Keep the player visible behind tall machines and stack overlapping name tags (#118) (2026-12-13, [`9bf6176`](https://github.com/qdderuiter/planet-colony-survivor/commit/9bf617633e99d8743efafe7a291060d4aeda1c87))
-- Weather events: dust storm and aurora night, storm and aurora colony log goals (2026-12-13, [`637c0af`](https://github.com/qdderuiter/planet-colony-survivor/commit/637c0af8d9d8bd29adaf0273aa6d051d33c1eea2))
-- Simple build menu: one flat panel, four groups, dimmed unaffordable cards (2026-12-13, [`e4917cf`](https://github.com/qdderuiter/planet-colony-survivor/commit/e4917cfd936d508fe159a2d4d353a74072f0a0f9))
-- Add edge cover: small stones and wildflowers along the yard rim and grass patch borders (#107) (2026-12-13, [`c5fec28`](https://github.com/qdderuiter/planet-colony-survivor/commit/c5fec28c42cf146cd0b61397bdfd12b70d1373f7))
-- Colony yard: smaller packed base plus branching winding dirt trails (#108) (2026-12-13, [`5590016`](https://github.com/qdderuiter/planet-colony-survivor/commit/5590016484f8fc45b12cc12b73c3be24abf4ada0))
-- Add MeadowScatter: clustered meadow plant cover from the meadow kit (#105) (2026-12-13, [`d3ce232`](https://github.com/qdderuiter/planet-colony-survivor/commit/d3ce232980552fcd81879cc6a9f5c92a86752717))
