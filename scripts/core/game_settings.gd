@@ -4,6 +4,8 @@ class_name GameSettings
 const PATH := "user://settings.cfg"
 const STORAGE_RADIUS_MIN := 6  # cells
 const STORAGE_RADIUS_MAX := 20  # cells
+const CAMERA_ZOOM_MIN := 0.8
+const CAMERA_ZOOM_MAX := 2.4
 
 static var master_volume: float = 0.8
 static var fullscreen: bool = true
@@ -16,6 +18,11 @@ static var adjacent_handoff := true  # producers push output into the building n
 static var storage_radius := 10:  # cells around a new building whose crates and silos help pay for it
 	set(value):
 		storage_radius = clampi(value, STORAGE_RADIUS_MIN, STORAGE_RADIUS_MAX)
+static var camera_zoom := 1.25:
+	set(value):
+		camera_zoom = clampf(value, CAMERA_ZOOM_MIN, CAMERA_ZOOM_MAX)
+static var camera_edge_pan := false  # pan the camera when the mouse nears the screen edge
+static var camera_screen_relative_move := true  # WASD follows camera yaw (false = world axes)
 
 
 static func load_and_apply() -> void:
@@ -32,6 +39,9 @@ static func load_and_apply() -> void:
 		alert_chime = cfg.get_value("alerts", "chime", alert_chime)
 		adjacent_handoff = cfg.get_value("game", "adjacent_handoff", adjacent_handoff)
 		storage_radius = cfg.get_value("game", "storage_radius", storage_radius)
+		camera_zoom = cfg.get_value("camera", "zoom", camera_zoom)
+		camera_edge_pan = cfg.get_value("camera", "edge_pan", camera_edge_pan)
+		camera_screen_relative_move = cfg.get_value("camera", "screen_relative_move", camera_screen_relative_move)
 	apply()
 
 
@@ -57,4 +67,7 @@ static func save() -> void:
 	cfg.set_value("alerts", "chime", alert_chime)
 	cfg.set_value("game", "adjacent_handoff", adjacent_handoff)
 	cfg.set_value("game", "storage_radius", storage_radius)
+	cfg.set_value("camera", "zoom", camera_zoom)
+	cfg.set_value("camera", "edge_pan", camera_edge_pan)
+	cfg.set_value("camera", "screen_relative_move", camera_screen_relative_move)
 	cfg.save(PATH)
