@@ -27,10 +27,12 @@ var _voice_index := 0
 
 
 func _ready() -> void:
+	GameSettings.ensure_buses()
 	var stream := _stream()
 	for i in VOICE_POOL:
 		var p := AudioStreamPlayer.new()
 		p.stream = stream
+		p.bus = GameSettings.BUS_SFX
 		p.volume_db = VOLUME_DB
 		add_child(p)
 		_voices.append(p)

@@ -19,11 +19,15 @@ var _streams := {}  # "dust_0" -> AudioStreamWAV
 
 
 func _ready() -> void:
+	GameSettings.ensure_buses()
+	bus = GameSettings.BUS_SFX
 	volume_db = STEP_DB
 
 
 ## Call each physics frame with the distance moved and the region under the feet.
 func walk(distance: float, region: int) -> void:
+	if GameClock.is_paused() or GameSession.menu_open:
+		return
 	_walked += distance
 	if _walked < STRIDE:
 		return

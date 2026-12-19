@@ -10,7 +10,7 @@ const MENU_GAP := 12
 const MENU_TOP_SAVES := 330.0  # the same with the two extra buttons, which need the room
 const MENU_GAP_SAVES := 6
 const LOAD_PANEL_TOP := 322.0  # the slot cards are tall, so their panel sits higher than the other panels
-const SETTINGS_PANEL_TOP := 304.0  # settings has five toggles plus the alerts grid, so lift it clear of the footer
+const SETTINGS_PANEL_TOP := 298.0  # settings has four volume sliders, six toggles and the alerts grid, so lift it clear of the footer
 const BAR_SIZE := Vector2(260, 4)  # the sunrise bar under the title
 const SUBTITLES := {
 	"continue": "Back to the newest save", "single": "Land on a new world", "load": "Pick a saved colony",
@@ -220,33 +220,35 @@ func _on_multi() -> void:
 	_add_back(box)
 
 
-const SETTINGS_GAP := 8  # px between settings rows, tighter than other panels so the list fits the screen
+const SETTINGS_GAP := 7  # px between settings rows, tighter than other panels so the list fits the screen
+const VOLUME_COLS := 2  # two-column audio mixer grid (Master, Music / Ambience, SFX)
+const VOLUME_COL_GAP := 22  # px horizontal separation between mixer columns
+const VOLUME_ROW_GAP := 6  # px vertical separation between mixer rows
+const VOLUME_LABEL_W := 86.0  # px minimum width for each bus name label
+const VOLUME_SLIDER_SIZE := Vector2(138, 26)  # compact slider footprint inside the 2-column grid
+const VOLUME_PCT_W := 46.0  # px minimum width for "100%" readout
+const VOLUME_CELL_GAP := 8  # px spacing between bus label, slider and percentage readout
+const VOLUME_LABEL_FONT := 14  # font size for bus labels in the mixer grid
+const VOLUME_LABEL_SPACING := 2  # letter spacing for bus labels
+const VOLUME_PCT_FONT := 16  # font size for percentage readout
+const VOLUME_MAX_PCT := 100.0  # slider max value representing 1.0 linear volume
+const VOLUME_STEP_PCT := 5.0  # slider step percentage
 
 
 func _on_settings() -> void:
 	var box := _open_panel("SETTINGS", buttons.settings)
 	_panel.position.y = SETTINGS_PANEL_TOP
 	box.add_theme_constant_override("separation", SETTINGS_GAP)
-	box.add_child(MenuTheme.label("MASTER VOLUME", 15, MenuTheme.DIM, 4))
-	var row := HBoxContainer.new()
-	row.add_theme_constant_override("separation", 16)
-	var slider := HSlider.new()
-	slider.min_value = 0
-	slider.max_value = 100
-	slider.step = 5
-	slider.value = round(GameSettings.master_volume * 100)
-	slider.custom_minimum_size = Vector2(300, 28)
-	slider.size_flags_vertical = SIZE_SHRINK_CENTER
-	var pct := MenuTheme.label("%d%%" % slider.value, 18)
-	pct.custom_minimum_size.x = 56
-	slider.value_changed.connect(func(v: float):
-		pct.text = "%d%%" % v
-		GameSettings.master_volume = v / 100.0
-		GameSettings.apply()
-		GameSettings.save())
-	row.add_child(slider)
-	row.add_child(pct)
-	box.add_child(row)
+	box.add_child(MenuTheme.label("VOLUME", 15, MenuTheme.DIM, 4))
+	var vol_grid := GridContainer.new()
+	vol_grid.columns = VOLUME_COLS
+	vol_grid.add_theme_constant_override("h_separation", VOLUME_COL_GAP)
+	vol_grid.add_theme_constant_override("v_separation", VOLUME_ROW_GAP)
+	var master_slider := _add_volume_cell(vol_grid, "MASTER", GameSettings.master_volume, func(v: float): GameSettings.master_volume = v)
+	_add_volume_cell(vol_grid, "MUSIC", GameSettings.music_volume, func(v: float): GameSettings.music_volume = v)
+	_add_volume_cell(vol_grid, "AMBIENCE", GameSettings.ambience_volume, func(v: float): GameSettings.ambience_volume = v)
+	_add_volume_cell(vol_grid, "SFX", GameSettings.sfx_volume, func(v: float): GameSettings.sfx_volume = v)
+	box.add_child(vol_grid)
 	box.add_child(_toggle("FULLSCREEN", GameSettings.fullscreen, func(on: bool): GameSettings.fullscreen = on))
 	box.add_child(_toggle("V-SYNC", GameSettings.vsync, func(on: bool): GameSettings.vsync = on))
 	box.add_child(_toggle("ALWAYS SHOW NAMES", GameSettings.always_names, func(on: bool): GameSettings.always_names = on))
@@ -269,7 +271,36 @@ func _on_settings() -> void:
 	box.add_child(grid)
 	box.add_child(MenuTheme.label("Key rebinding and gamepad settings come later.", 14, MenuTheme.DIM, 1))
 	_add_back(box)
-	slider.grab_focus.call_deferred()
+	master_slider.grab_focus.call_deferred()
+
+
+func _add_volume_cell(parent: Control, bus_label: String, current: float, setter: Callable) -> HSlider:
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", VOLUME_CELL_GAP)
+	var lbl := MenuTheme.label(bus_label, VOLUME_LABEL_FONT, MenuTheme.DIM, VOLUME_LABEL_SPACING)
+	lbl.custom_minimum_size.x = VOLUME_LABEL_W
+	lbl.size_flags_vertical = SIZE_SHRINK_CENTER
+	var slider := HSlider.new()
+	slider.name = bus_label + "Slider"
+	slider.min_value = 0.0
+	slider.max_value = VOLUME_MAX_PCT
+	slider.step = VOLUME_STEP_PCT
+	slider.value = round(current * VOLUME_MAX_PCT)
+	slider.custom_minimum_size = VOLUME_SLIDER_SIZE
+	slider.size_flags_vertical = SIZE_SHRINK_CENTER
+	var pct := MenuTheme.label("%d%%" % int(slider.value), VOLUME_PCT_FONT)
+	pct.custom_minimum_size.x = VOLUME_PCT_W
+	pct.size_flags_vertical = SIZE_SHRINK_CENTER
+	slider.value_changed.connect(func(v: float):
+		pct.text = "%d%%" % int(v)
+		setter.call(v / VOLUME_MAX_PCT)
+		GameSettings.apply()
+		GameSettings.save())
+	row.add_child(lbl)
+	row.add_child(slider)
+	row.add_child(pct)
+	parent.add_child(row)
+	return slider
 
 
 func _toggle(text: String, value: bool, setter: Callable) -> CheckButton:

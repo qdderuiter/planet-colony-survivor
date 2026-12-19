@@ -107,3 +107,44 @@ for name, b, th in [("dust", 0.25, 0.4), ("grass", 0.45, 0.15), ("rock", 0.8, 0.
     for v in range(3):
         save("step_%s_%d" % (name, v), step(b * (0.9 + 0.1 * v), th))
 save("rain", rain(), 0.5)  # last, so the clips above keep their random numbers
+
+# Extended adaptive ambience loops (#216): dedicated RNG so existing WAV bytes stay deterministic.
+rng_ext = np.random.default_rng(11)
+
+
+def birds_loop():
+    sec = 9.0
+    x = lowpass(rng_ext.standard_normal(int(sec * SR)), 0.06) * 0.015
+    spots = [(0.6, 0), (2.4, 1), (4.5, 2), (6.7, 0)]
+    for offset, variant in spots:
+        call = bird(variant) * (0.65 + 0.1 * variant)
+        start = int(offset * SR)
+        end = min(start + len(call), len(x))
+        x[start:end] += call[: end - start]
+    return loopable(x, 1.0)
+
+
+def crickets_loop():
+    sec = 6.0
+    t = np.arange(int(sec * SR)) / SR
+    pulse_a = np.maximum(0.0, np.sin(2 * np.pi * 16.0 * t)) ** 4 * (0.5 + 0.5 * np.sin(2 * np.pi * t / 2.5))
+    pulse_b = np.maximum(0.0, np.sin(2 * np.pi * 14.5 * t + 1.3)) ** 4 * (0.5 + 0.5 * np.cos(2 * np.pi * t / 3.0))
+    voice_a = np.sin(2 * np.pi * 4120.0 * t) * pulse_a
+    voice_b = np.sin(2 * np.pi * 4360.0 * t) * pulse_b * 0.75
+    return loopable(voice_a + voice_b, 0.75)
+
+
+def storm_loop():
+    sec = 10.0
+    n = rng_ext.standard_normal(int(sec * SR))
+    t = np.arange(len(n)) / SR
+    gust = lowpass(n, 0.07) * (0.55 + 0.45 * np.sin(2 * np.pi * t / 4.2))
+    rumble_noise = lowpass(lowpass(n, 0.012), 0.012)
+    thunder_env = np.exp(-((t - 3.2) ** 2) / 0.9) + 0.75 * np.exp(-((t - 7.4) ** 2) / 1.3)
+    sub = (np.sin(2 * np.pi * 58.0 * t) * 0.4 + rumble_noise * 1.8) * (0.25 + 0.95 * thunder_env)
+    return loopable(gust * 0.45 + sub, 1.5)
+
+
+save("birds", birds_loop(), 0.5)
+save("crickets", crickets_loop(), 0.35)
+save("storm", storm_loop(), 0.75)

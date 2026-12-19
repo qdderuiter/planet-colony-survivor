@@ -49,7 +49,7 @@ Design doc: https://claude.ai/artifact/M5513nLdChUeEf4Zft76mi
 | --- | --- |
 | `scenes/menu/` | Main menu (start screen) and character select |
 | `scenes/main.tscn` | The game scene |
-| `scripts/audio/`, `assets/audio/` | Ambient soundscape (with rain droplets), footsteps and rising pickup chime (`pickup_chime.gd`); ambient/step WAVs synthesised by `tools/audio/make_sounds.py` |
+| `scripts/audio/`, `assets/audio/` | 5-layer adaptive ambience (`ambience.gd`, with rain droplets), generative day-phase pad & pluck music (`music.gd`), footsteps and rising pickup chime (`pickup_chime.gd`) across Master/Music/Ambience/SFX buses; CC0 WAVs synthesised by `tools/audio/make_sounds.py` (`docs/audio-credits.md`) |
 | `scripts/core/` | Building definitions, unlocks and costs in `buildings.gd`. Stack transfers in `inventory.gd`. Save slots in `save_system.gd`. |
 | `scripts/world/` | `world_gen.gd` generates maps. `world.gd` handles collision, placement, snapshots and spawning from building script paths. `logistics.gd` assigns drone jobs. |
 | 3D view | `space.gd` maps logic pixels to metres. `terrain_view.gd` draws terrain. `stopgap_views.gd` follows entities, `juice.gd` batches mining chunks, 3D pickups and floating pickup numbers, and `build_ghost.gd` draws placement previews. |

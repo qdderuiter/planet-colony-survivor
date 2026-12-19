@@ -200,6 +200,7 @@ func _run_tiers(tier: String) -> bool:
 		await _test_mining_juice()
 		await _test_forage()
 		await _test_gear()
+		await _test_adaptive_audio()
 		await _test_build_ghost_cost()
 		await _test_beacons()
 
@@ -6359,6 +6360,213 @@ func _test_gear() -> void:
 		"two big backpacks do not overlap %s %s" % [bar.get_rect(), hud.bars[1].get_rect()])
 	main.queue_free()
 	await get_tree().process_frame
+
+
+## Adaptive 5-layer ambience, 3 s <= -3 dB crossfades, generative music, 4 audio buses/sliders, CC0 credits, < 1 ms/frame (#216).
+func _test_adaptive_audio() -> void:
+	print("Adaptive ambience and music (#216)")
+	var tag := "audio: "
+
+	# 1. Six documented reference states return exact expected layer gains (and zoom shifts ground vs sky layers).
+	var expected_states := {
+		"dawn_plains": {"wind": 0.18, "birds": 0.16, "crickets": 0.07, "water": 0.0, "storm": 0.0},
+		"night_jungle": {"wind": 0.10, "birds": 0.0, "crickets": 0.28, "water": 0.0, "storm": 0.0},
+		"shore_day": {"wind": 0.16, "birds": 0.09, "crickets": 0.0, "water": 0.256, "storm": 0.0},
+		"storm": {"wind": 0.30, "birds": 0.018, "crickets": 0.0, "water": 0.0, "storm": 0.34},
+		"paused": {"wind": 0.09, "birds": 0.06, "crickets": 0.0, "water": 0.0, "storm": 0.0},
+		"highlands": {"wind": 0.36, "birds": 0.06, "crickets": 0.0, "water": 0.0, "storm": 0.0},
+	}
+	for state_id: String in expected_states:
+		var spec: Dictionary = Ambience.TEST_STATES[state_id]
+		var got := Ambience.layer_gains(
+			float(spec.hour), int(spec.region), float(spec.water_share),
+			float(spec.storm), float(spec.zoom), bool(spec.paused), float(spec.wind_strength)
+		)
+		var exp: Dictionary = expected_states[state_id]
+		var match_all := got.size() == 5
+		for layer: String in Ambience.LAYERS:
+			match_all = match_all and is_equal_approx(float(got[layer]), float(exp[layer]))
+		check(match_all and Ambience.sum_db(got) <= Ambience.MAX_SUM_DB,
+			tag + "state '%s' matches documented 5-layer gains %s (sum %.2f dB)" % [state_id, got, Ambience.sum_db(got)])
+	var zoom_out := Ambience.layer_gains(12.0, WorldGen.Region.SHORE, 0.8, 0.0, 0.8, false, 0.5)
+	var zoom_in := Ambience.layer_gains(12.0, WorldGen.Region.SHORE, 0.8, 0.0, 2.2, false, 0.5)
+	check(float(zoom_in.water) > float(zoom_out.water) and float(zoom_out.wind) > float(zoom_in.wind),
+		tag + "camera zoom boosts close water/detail when zoomed in and wind when zoomed out")
+
+	# 2. Crossfade takes exactly 3.0 s and never exceeds -3 dB sum clipping at any step.
+	var amb := Ambience.new()
+	add_child(amb)
+	var shore_gains := Ambience.layer_gains(12.0, WorldGen.Region.SHORE, 1.0, 0.0, 1.25, false, 0.8)
+	var storm_gains := Ambience.layer_gains(12.0, WorldGen.Region.HIGHLANDS, 1.0, 1.0, 0.8, false, 1.0)
+	amb.snap_to_gains(shore_gains)
+	amb.set_target_gains(storm_gains, true)
+	var max_seen_db := -100.0
+	var dt := 1.0 / 60.0
+	for step_i in 90:  # 1.50 s = halfway through 3.0 s crossfade
+		amb.step_crossfade(dt)
+		max_seen_db = maxf(max_seen_db, Ambience.sum_db(amb.current_gains))
+	var mid_expected := lerpf(float(shore_gains.storm), float(storm_gains.storm), 0.5)
+	check(is_equal_approx(amb.crossfade_progress(), 0.5) and absf(float(amb.current_gains.storm) - mid_expected) < 0.002,
+		tag + "crossfade is halfway at 1.5 s (progress %.2f)" % amb.crossfade_progress())
+	for step_i in 84:  # reaches 2.90 s (174 / 60): not yet complete
+		amb.step_crossfade(dt)
+		max_seen_db = maxf(max_seen_db, Ambience.sum_db(amb.current_gains))
+	var incomplete_at_2_9 := amb.crossfade_progress() < 0.99
+	for step_i in 6:  # reaches 3.00 s (180 / 60): complete
+		amb.step_crossfade(dt)
+		max_seen_db = maxf(max_seen_db, Ambience.sum_db(amb.current_gains))
+	check(incomplete_at_2_9 and is_equal_approx(amb.crossfade_progress(), 1.0)
+		and absf(float(amb.current_gains.storm) - float(storm_gains.storm)) < 0.001,
+		tag + "crossfade completes in 3.0 s")
+	check(max_seen_db <= Ambience.MAX_SUM_DB,
+		tag + "5-layer gain sum never exceeds -3.0 dB during crossfade (peak %.2f dB)" % max_seen_db)
+	amb.queue_free()
+	await get_tree().process_frame
+
+	# 3. Soft generative music layer: 3 day-phase pad chords + plucked note every 8..20 s on Music bus.
+	check(Music.phase_for_hour(6.5) == Music.Phase.DAWN
+		and Music.phase_for_hour(12.0) == Music.Phase.DAY
+		and Music.phase_for_hour(23.0) == Music.Phase.NIGHT,
+		tag + "music maps dawn, day and night hours to 3 distinct phases")
+	var c_dawn := Music.chord_frequencies(Music.Phase.DAWN)
+	var c_day := Music.chord_frequencies(Music.Phase.DAY)
+	var c_night := Music.chord_frequencies(Music.Phase.NIGHT)
+	check(c_dawn != c_day and c_day != c_night and c_dawn != c_night,
+		tag + "music defines 3 distinct pad chords across day phases")
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 216
+	var intervals_ok := true
+	for i in 64:
+		var gap := Music.next_pluck_interval(rng)
+		intervals_ok = intervals_ok and gap >= 8.0 and gap <= 20.0
+	var music_test := Music.new()
+	add_child(music_test)
+	var initial_delay := music_test.pluck_timer
+	var fired := music_test.advance(initial_delay + 0.05, 23.0, false)
+	for step_i in 180:
+		music_test.advance(1.0 / 60.0, 23.0, false)
+	check(intervals_ok and initial_delay >= 8.0 and initial_delay <= 20.0 and fired
+		and music_test.pluck_count >= 1 and music_test.active_phase == Music.Phase.NIGHT
+		and is_equal_approx(music_test.pad_gains[Music.Phase.NIGHT], Music.PAD_GAIN),
+		tag + "music crossfades pad chords on phase change and schedules plucked notes every 8..20 s")
+	music_test.queue_free()
+	await get_tree().process_frame
+
+	# 4. Four buses (Master, Music, Ambience, SFX) and Settings sliders save and load.
+	var prev_master := GameSettings.master_volume
+	var prev_music := GameSettings.music_volume
+	var prev_amb := GameSettings.ambience_volume
+	var prev_sfx := GameSettings.sfx_volume
+	GameSettings.apply()
+	var buses_ok := true
+	for bus_name: String in GameSettings.AUDIO_BUSES:
+		var idx := AudioServer.get_bus_index(bus_name)
+		buses_ok = buses_ok and idx >= 0
+		if bus_name != GameSettings.BUS_MASTER and idx >= 0:
+			buses_ok = buses_ok and AudioServer.get_bus_send(idx) == GameSettings.BUS_MASTER
+	check(buses_ok, tag + "Master, Music, Ambience and SFX buses exist and route to Master")
+
+	var menu: Control = load("res://scenes/menu/main_menu.tscn").instantiate()
+	add_child(menu)
+	await get_tree().process_frame
+	menu._on_settings()
+	await get_tree().process_frame
+	var s_master := menu._panel.find_child("MASTERSlider", true, false) as HSlider
+	var s_music := menu._panel.find_child("MUSICSlider", true, false) as HSlider
+	var s_amb := menu._panel.find_child("AMBIENCESlider", true, false) as HSlider
+	var s_sfx := menu._panel.find_child("SFXSlider", true, false) as HSlider
+	check(s_master != null and s_music != null and s_amb != null and s_sfx != null,
+		tag + "Settings panel exposes separate Master, Music, Ambience and SFX sliders")
+	s_master.value = 65
+	s_music.value = 45
+	s_amb.value = 55
+	s_sfx.value = 35
+	GameSettings.master_volume = 0.1
+	GameSettings.music_volume = 0.1
+	GameSettings.ambience_volume = 0.1
+	GameSettings.sfx_volume = 0.1
+	GameSettings.load_and_apply()
+	check(is_equal_approx(GameSettings.master_volume, 0.65)
+		and is_equal_approx(GameSettings.music_volume, 0.45)
+		and is_equal_approx(GameSettings.ambience_volume, 0.55)
+		and is_equal_approx(GameSettings.sfx_volume, 0.35)
+		and is_equal_approx(AudioServer.get_bus_volume_db(AudioServer.get_bus_index("Music")), linear_to_db(0.45)),
+		tag + "all four bus sliders save to settings.cfg, reload, and apply to AudioServer")
+	menu.queue_free()
+	await get_tree().process_frame
+	GameSettings.master_volume = prev_master
+	GameSettings.music_volume = prev_music
+	GameSettings.ambience_volume = prev_amb
+	GameSettings.sfx_volume = prev_sfx
+	GameSettings.apply()
+	GameSettings.save()
+
+	# 5. Any imported audio is CC0 and listed in docs/audio-credits.md.
+	var credits_text := FileAccess.get_file_as_string("res://docs/audio-credits.md")
+	var dir := DirAccess.open("res://assets/audio")
+	var wav_count := 0
+	var all_listed := credits_text.contains("CC0")
+	if dir != null:
+		dir.list_dir_begin()
+		var fname := dir.get_next()
+		while fname != "":
+			if not dir.current_is_dir() and fname.ends_with(".wav"):
+				wav_count += 1
+				var stem := fname.trim_suffix(".wav")
+				var covered := credits_text.contains(fname)
+				if not covered and stem.begins_with("step_"):
+					covered = credits_text.contains(stem.left(stem.length() - 2))
+				if not covered and stem.begins_with("bird_"):
+					covered = credits_text.contains("bird_0.wav")
+				all_listed = all_listed and covered
+			fname = dir.get_next()
+		dir.list_dir_end()
+	check(wav_count >= 21 and all_listed and credits_text.contains("music.gd"),
+		tag + "all %d imported WAV files and procedural synths are documented as CC0 in docs/audio-credits.md" % wav_count)
+
+	# 6. Pause ducking (#346) and CPU cost of audio under 1 ms per frame in a live run.
+	var main := await _fresh_run()
+	GameClock.set_speed_index(1)
+	GameSession.menu_open = false
+	var live_amb := main.get_node_or_null("Ambience") as Ambience
+	var live_music := main.get_node_or_null("Music") as Music
+	check(live_amb != null and live_music != null and live_amb._players.size() == 5 and live_music._pads.size() == 3,
+		tag + "live run attaches 5-layer Ambience and 3-pad Music nodes")
+	# Warm up unpaused targets, then pause via GameClock (speed 0, menu closed) and verify both Ambience and Music duck and plucks freeze.
+	# Empty targets take the next scan exactly; otherwise changes under TARGET_EPSILON keep a stale value.
+	live_amb._target_gains.clear()
+	live_amb._timer = 0.0
+	live_amb._process(1.0 / 60.0)
+	live_music._process(1.0 / 60.0)
+	var unpaused_wind := float(live_amb._target_gains.wind)
+	var active_pad := live_music.active_phase
+	var unpaused_pad := live_music._target_pad_gains[active_pad]
+	GameClock.set_speed_index(0)
+	var pluck_before_pause := live_music.pluck_timer
+	for f in 185:
+		live_amb._process(1.0 / 60.0)
+		live_music._process(1.0 / 60.0)
+	check(is_equal_approx(float(live_amb.current_gains.wind), unpaused_wind * Ambience.PAUSE_DUCK_GAIN)
+		and is_equal_approx(live_music.pad_gains[active_pad], unpaused_pad * Music.PAUSE_DUCK_GAIN)
+		and is_equal_approx(live_music.pluck_timer, pluck_before_pause),
+		tag + "pausing game speed (#346) ducks ambience and music pads and freezes pluck timer")
+	GameClock.set_speed_index(1)
+	var frames := 240
+	var t0 := Time.get_ticks_usec()
+	for f in frames:
+		if f == 60:
+			GameSession.menu_open = true  # exercise pause-menu ducking mid-benchmark
+		elif f == 120:
+			GameSession.menu_open = false
+		live_amb._process(1.0 / 60.0)
+		live_music._process(1.0 / 60.0)
+	var audio_ms := float(Time.get_ticks_usec() - t0) / 1000.0 / float(frames)
+	GameSession.menu_open = false
+	print("    audio CPU cost: %.4f ms/frame (budget < 1.0000 ms)" % audio_ms)
+	check(audio_ms < 1.0, tag + "audio runtime costs %.4f ms/frame (< 1.0 ms)" % audio_ms)
+	main.queue_free()
+	await get_tree().process_frame
+	_clear_test_saves()
 
 
 func _test_build_ghost_cost() -> void:

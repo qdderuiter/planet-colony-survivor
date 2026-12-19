@@ -105,9 +105,14 @@ func _ready() -> void:
 	beacon_fade.travel = p1.travel
 	add_child(beacon_fade)
 	var ambience := Ambience.new()
+	ambience.name = "Ambience"
 	ambience.world = world
 	ambience.player = p1
+	ambience.camera = camera
 	add_child(ambience)
+	var music := Music.new()
+	music.name = "Music"
+	add_child(music)
 	pause_menu = PauseMenu.new()
 	pause_menu.main = self
 	add_child(pause_menu)
