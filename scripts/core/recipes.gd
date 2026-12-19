@@ -29,6 +29,7 @@ const RECIPES := {
 	"boots_2": {"machine": "fabricator", "in": {"aluminium": 3, "biofuel": 2}, "out": {"boots_2": 1}, "time": 12.0},
 	# Last so it does not shift the smelter's other panel rows.
 	"fishing_rod": {"machine": "smelter", "in": {"wood": 3, "iron_plate": 1}, "out": {"fishing_rod": 1}, "time": 3.0},
+	"scanner": {"machine": "fabricator", "in": {"circuit": 1, "glass": 1}, "out": {"scanner": 1}, "time": 6.0},
 }
 
 

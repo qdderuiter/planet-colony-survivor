@@ -37,6 +37,7 @@ const ITEMS := {
 	"circuit": {"name": "Circuit", "color": Color(0.25, 0.65, 0.45)},
 	"power_cell": {"name": "Power cell", "color": Color(0.95, 0.65, 0.30)},
 	"focus_lens": {"name": "Focus lens", "color": Color(0.60, 0.85, 1.00)},
+	"scanner": {"name": "Scanner", "color": Color(0.32, 0.90, 0.85)},
 	"hull_panel": {"name": "Hull panel", "color": Color(0.45, 0.55, 0.62)},
 	# Gear the colonist wears (see Gear).
 	"tool_mk2": {"name": "Pick Mk2", "color": Color(0.55, 0.75, 0.90)},

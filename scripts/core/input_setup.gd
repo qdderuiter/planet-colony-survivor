@@ -2,21 +2,21 @@ extends Node
 ## Registers input actions per player in code, so each player has its own
 ## prefix ("p1_", "p2_") and co-op can be added without touching player code.
 
-const ACTIONS := ["up", "down", "left", "right", "use", "build", "next", "prev", "demolish", "rotate", "cancel", "undo"]
+const ACTIONS := ["up", "down", "left", "right", "use", "build", "next", "prev", "demolish", "rotate", "cancel", "undo", "scan"]
 
 const KEYBOARD := {
 	1: {"up": KEY_W, "down": KEY_S, "left": KEY_A, "right": KEY_D, "use": KEY_SPACE,
-		"build": KEY_B, "next": KEY_E, "prev": KEY_Q, "demolish": KEY_X, "rotate": KEY_R, "cancel": KEY_ESCAPE, "undo": KEY_U},
+		"build": KEY_B, "next": KEY_E, "prev": KEY_Q, "demolish": KEY_X, "rotate": KEY_R, "cancel": KEY_ESCAPE, "undo": KEY_U, "scan": KEY_V},
 	2: {"up": KEY_UP, "down": KEY_DOWN, "left": KEY_LEFT, "right": KEY_RIGHT, "use": KEY_ENTER,
 		"build": KEY_KP_0, "next": KEY_PAGEDOWN, "prev": KEY_PAGEUP, "demolish": KEY_DELETE,
-		"rotate": KEY_END, "cancel": KEY_BACKSPACE, "undo": KEY_HOME},
+		"rotate": KEY_END, "cancel": KEY_BACKSPACE, "undo": KEY_HOME, "scan": KEY_KP_1},
 }
 
 ## Player N uses gamepad device N-1 when one is connected.
 ## TODO (controller pass): "rotate" on JOY_BUTTON_RIGHT_STICK, "cancel" on JOY_BUTTON_B; "next"/"prev" already switch menu tabs.
 const PAD_BUTTONS := {
 	"use": JOY_BUTTON_A, "build": JOY_BUTTON_Y, "next": JOY_BUTTON_RIGHT_SHOULDER,
-	"prev": JOY_BUTTON_LEFT_SHOULDER, "demolish": JOY_BUTTON_X, "undo": JOY_BUTTON_LEFT_STICK,
+	"prev": JOY_BUTTON_LEFT_SHOULDER, "demolish": JOY_BUTTON_X, "undo": JOY_BUTTON_LEFT_STICK, "scan": JOY_BUTTON_DPAD_UP,
 }
 
 const PAD_AXES := {
