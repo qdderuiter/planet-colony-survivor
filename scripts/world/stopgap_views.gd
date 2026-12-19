@@ -20,6 +20,26 @@ const FLOAT_BOB_M := 0.025  # how far (m) it bobs up and down
 const FLOAT_BOB_RATE := 3.0  # bob speed (radians per second)
 const FLOAT_DIP_M := 0.09  # how far (m) it drops while a fish bites
 const FLOAT_COLOR := Color(0.93, 0.36, 0.24)
+const SCANNER_POS := Vector3(-0.26, 0.78, 0.34)  # handheld stopgap scanner offset in colonist local space
+const SCANNER_TILT := -0.32  # radians tilted slightly upward so the glowing screen reads from the camera
+const SCANNER_BODY_SIZE := Vector3(0.14, 0.055, 0.19)  # housing dimensions (m)
+const SCANNER_BODY_ROUGHNESS := 0.45  # housing surface roughness
+const SCANNER_SCREEN_SIZE := Vector3(0.10, 0.015, 0.11)  # sonar screen dimensions (m)
+const SCANNER_SCREEN_OFFSET := Vector3(0.0, 0.026, -0.01)  # screen offset on top of housing (m)
+const SCANNER_LENS_R_M := 0.042  # front sensor / focus lens ring radius (m)
+const SCANNER_LENS_H_M := 0.03  # front sensor ring thickness (m)
+const SCANNER_LENS_OFFSET := Vector3(0.0, 0.005, 0.105)  # front lens offset (m)
+const SCANNER_PRONG_SIZE := Vector3(0.018, 0.018, 0.08)  # twin sensor prong dimensions (m)
+const SCANNER_PRONG_OFFSET := Vector3(0.055, 0.01, 0.11)  # prong offset from centreline (m)
+const SCANNER_PRONG_YAW := 0.22  # outward prong splay angle (radians)
+const SCANNER_EMIT_ACTIVE := 2.6  # screen emission while a pulse ring is sweeping
+const SCANNER_EMIT_IDLE := 1.1  # screen emission at rest
+const SCANNER_LENS_EMIT_ACTIVE := 2.4  # front lens emission during a sweep
+const SCANNER_LENS_EMIT_UPGRADED := 1.5  # front lens emission at rest once upgraded
+const SCANNER_LENS_EMIT_BASE := 0.9  # front lens emission at rest before upgrade
+const SCANNER_BODY_COLOR := Color(0.18, 0.27, 0.33)
+const SCANNER_SCREEN_COLOR := Color(0.28, 0.94, 0.88)
+const SCANNER_LENS_COLOR := Color(0.60, 0.90, 1.00)
 const DRONE_ALT_M := 2.4  # height (m) drones fly above the ground
 const DRONE_ROTOR_SPEED := 2.5 * TAU  # radians per game second, slow enough to read at 5x
 const CARGO_R_M := 0.12  # radius (m) of the cargo ball under a drone
@@ -462,8 +482,10 @@ func add_player(p: Player) -> void:
 		if mi.name.begins_with(PICK_PREFIX):
 			picks.append(mi)
 	add_child(m)
+	var tool := _make_scanner_device()
+	m.add_child(tool.root)
 	add_xray(m, p.accent_color, 1.0)
-	_players[p] = {"model": m, "picks": picks, "anim": ap}
+	_players[p] = {"model": m, "picks": picks, "anim": ap, "scanner_tool": tool}
 	var ghost := BuildGhost.new()
 	add_child(ghost)
 	ghost.setup(p, world, terrain)
@@ -645,6 +667,7 @@ func _sync_players(delta: float) -> void:
 		var swinging := p.is_swinging()
 		for mi: MeshInstance3D in v.picks:
 			mi.visible = swinging
+		_sync_scanner_tool(p, v.scanner_tool, swinging)
 		if ap != null:
 			var clip := "mine" if swinging else ("walk" if p.velocity.length() > MOVE_SPEED_MIN else "idle")
 			if ap.current_animation != clip:
@@ -792,3 +815,78 @@ func _make_ring(hub: Building) -> Node3D:
 		strip.position = centre + side * half
 		root.add_child(strip)
 	return root
+
+
+## Stopgap handheld scanner device until the Codex set A model lands: slate housing, glowing sonar screen,
+## twin sensor prongs and a front lens ring that shifts to crystal blue once upgraded with a focus lens.
+func _make_scanner_device() -> Dictionary:
+	var root := Node3D.new()
+	root.name = "StopgapScanner"
+	root.position = SCANNER_POS
+	root.rotation.x = SCANNER_TILT
+	root.visible = false
+	var body_mat := StandardMaterial3D.new()
+	body_mat.albedo_color = SCANNER_BODY_COLOR
+	body_mat.roughness = SCANNER_BODY_ROUGHNESS
+	var body := MeshInstance3D.new()
+	var bm := BoxMesh.new()
+	bm.size = SCANNER_BODY_SIZE
+	body.mesh = bm
+	body.material_override = body_mat
+	root.add_child(body)
+
+	var screen_mat := StandardMaterial3D.new()
+	screen_mat.albedo_color = SCANNER_SCREEN_COLOR
+	screen_mat.emission_enabled = true
+	screen_mat.emission = SCANNER_SCREEN_COLOR
+	screen_mat.emission_energy_multiplier = SCANNER_EMIT_IDLE
+	var screen := MeshInstance3D.new()
+	var sm := BoxMesh.new()
+	sm.size = SCANNER_SCREEN_SIZE
+	screen.mesh = sm
+	screen.position = SCANNER_SCREEN_OFFSET
+	screen.material_override = screen_mat
+	root.add_child(screen)
+
+	var lens_mat := StandardMaterial3D.new()
+	lens_mat.albedo_color = SCANNER_SCREEN_COLOR
+	lens_mat.emission_enabled = true
+	lens_mat.emission = SCANNER_SCREEN_COLOR
+	lens_mat.emission_energy_multiplier = SCANNER_LENS_EMIT_BASE
+	var lens := MeshInstance3D.new()
+	var cm := CylinderMesh.new()
+	cm.top_radius = SCANNER_LENS_R_M
+	cm.bottom_radius = SCANNER_LENS_R_M
+	cm.height = SCANNER_LENS_H_M
+	lens.mesh = cm
+	lens.rotation.x = PI * 0.5
+	lens.position = SCANNER_LENS_OFFSET
+	lens.material_override = lens_mat
+	root.add_child(lens)
+
+	for side in [-1.0, 1.0]:
+		var prong := MeshInstance3D.new()
+		var pm := BoxMesh.new()
+		pm.size = SCANNER_PRONG_SIZE
+		prong.mesh = pm
+		prong.position = Vector3(side * SCANNER_PRONG_OFFSET.x, SCANNER_PRONG_OFFSET.y, SCANNER_PRONG_OFFSET.z)
+		prong.rotation.y = -side * SCANNER_PRONG_YAW
+		prong.material_override = body_mat
+		root.add_child(prong)
+	return {"root": root, "screen_mat": screen_mat, "lens_mat": lens_mat}
+
+
+func _sync_scanner_tool(p: Player, tool: Dictionary, swinging: bool) -> void:
+	var root: Node3D = tool.root
+	var held := p.inventory.count(Scanner.ITEM) > 0 and not swinging and not p.fishing.is_active()
+	root.visible = held
+	if not held:
+		return
+	var active := p.scanner.is_ring_active()
+	var screen_mat: StandardMaterial3D = tool.screen_mat
+	screen_mat.emission_energy_multiplier = SCANNER_EMIT_ACTIVE if active else SCANNER_EMIT_IDLE
+	var lens_col := SCANNER_LENS_COLOR if p.scanner.upgraded else SCANNER_SCREEN_COLOR
+	var lens_mat: StandardMaterial3D = tool.lens_mat
+	lens_mat.albedo_color = lens_col
+	lens_mat.emission = lens_col
+	lens_mat.emission_energy_multiplier = SCANNER_LENS_EMIT_ACTIVE if active else (SCANNER_LENS_EMIT_UPGRADED if p.scanner.upgraded else SCANNER_LENS_EMIT_BASE)
