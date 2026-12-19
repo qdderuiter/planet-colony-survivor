@@ -32,6 +32,7 @@ Design doc: https://claude.ai/artifact/M5513nLdChUeEf4Zft76mi
 | Drone logistics on a crate, silo or the pod you face: E adds the next stored item to its filter (up to 4, then clears), Q steps priority low / normal / high; on any of those or a machine, Shift+E steps the request (item and target count) | E / Q / Shift+E | Page Down / Page Up / Shift+Page Down |
 | Upgrade a home you face (Habitat to Cottage to Lodge), then furnish the Lodge | Q | Page Up |
 | Build from storage: what you don't carry is taken from crates and silos within 10 cells of the building (all or nothing). Undo and removal send it back, or to you when the storage is full | automatic | same |
+| Buddy bot: craft its kit (1 circuit + 2 iron plates) in a fabricator and carry it. Face it: use takes its 4-slot bag (or fills an empty one), E switches follow-and-fetch / hold, Q empties it into crates within 6 cells | Space / E / Q, or gamepad A / RB / LB | Enter / Page Down / Page Up |
 | Adjacent hand-off: drills, extractors, pumps and machines push one item a second into a crate, silo or machine touching them, trying neighbours clockwise from north and respecting filters. An arrow on the build ghost shows where. Turn it off in Settings | automatic | same |
 | Pause (the world freezes; building still works) / slower / faster | P / [ or - / ] or = | same keys |
 | Zoom | Mouse wheel | same |

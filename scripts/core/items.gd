@@ -47,6 +47,8 @@ const ITEMS := {
 	"boots_2": {"name": "Swift boots", "color": Color(0.78, 0.55, 0.62)},
 	# Fishing: the rod and the catches (see FISH).
 	"fishing_rod": {"name": "Fishing rod", "color": Color(0.70, 0.52, 0.34)},
+	# Turns into the player's companion as soon as it is carried (see BuddyBot).
+	"buddy_bot": {"name": "Buddy bot kit", "color": Color(0.95, 0.60, 0.35)},
 	"reed_minnow": {"name": "Reed minnow", "color": Color(0.62, 0.72, 0.45)},
 	"amber_perch": {"name": "Amber perch", "color": Color(0.90, 0.66, 0.28)},
 	"lantern_eel": {"name": "Lantern eel", "color": Color(0.45, 0.85, 0.70)},

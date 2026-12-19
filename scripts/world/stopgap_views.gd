@@ -36,6 +36,16 @@ const TURBINE_BLADE_M := 0.9 * Space.CELL_M  # blade length from the hub (m)
 const TURBINE_BLADE_W_M := 0.22 * Space.CELL_M  # blade width (m)
 const TURBINE_BLADE_T_M := 0.04 * Space.CELL_M  # blade thickness (m)
 const TURBINE_GREY := Color(0.82, 0.84, 0.86)  # stopgap colour until the model (#238) lands
+const BUDDY_ALT_M := 1.1  # height (m) the buddy bot hovers above the ground
+const BUDDY_R_M := 0.22  # radius (m) of the stand-in body until the model (#264) lands
+const BUDDY_EYE_R_M := 0.08  # radius (m) of its eye
+const BUDDY_BOB_M := 0.07  # idle bob height (m)
+const BUDDY_BOB_RATE := 3.0  # idle bob speed (radians per second)
+const BUDDY_HAPPY_BOB := 3.0  # times bigger and faster while it celebrates a goal
+const BUDDY_SHIVER_M := 0.04  # sideways shake (m) in a storm
+const BUDDY_SHIVER_RATE := 40.0  # shake speed (radians per second)
+const BUDDY_BODY := Color(0.95, 0.60, 0.35)
+const BUDDY_EYE := Color(0.3, 0.85, 1.0)
 const ALPHA_CUT := 0.4  # sprite pixels more transparent than this are cut away
 const CLUMP_TYPE := "rock"  # the only deposit that gets a grass clump beside it
 const CLUMP_REGION := WorldGen.Region.RED_PLAINS  # and only in the meadow
@@ -93,6 +103,7 @@ var _spinners := {}  # Building -> Array of {node, name}: anim_* nodes this buil
 var _settlers := {}  # Settler -> {model, anim}
 var _players := {}  # Player -> {model, picks, anim, motion}
 var _floats := {}  # Player -> MeshInstance3D: the fishing float
+var _buddies := {}  # Player -> Node3D: the buddy bot
 var yard: ColonyYard  # the shared soil under all buildings
 var _tint := -1.0
 var _drones := {}  # Drone -> {node, rotors, ball, cargo_id}
@@ -686,6 +697,7 @@ func _sync_players(delta: float) -> void:
 			continue
 		var v: Dictionary = _players[p]
 		_sync_float(p)
+		_sync_buddy(p)
 		var m: Node3D = v.model
 		m.position = Space.to_3d(p.global_position, terrain.height_at_px(p.global_position))
 		var ap: AnimationPlayer = v.anim
@@ -703,6 +715,51 @@ func _run_animation(ap: AnimationPlayer) -> bool:
 	var paused := GameClock.is_paused()
 	ap.speed_scale = 0.0 if paused else 1.0
 	return not paused
+
+
+## A hovering stand-in for the player's buddy bot: it bobs, bounces for a goal and shivers in a storm.
+func _sync_buddy(p: Player) -> void:
+	if p.buddy == null:
+		if _buddies.has(p):
+			(_buddies[p] as Node3D).queue_free()
+			_buddies.erase(p)
+		return
+	if not _buddies.has(p):
+		_buddies[p] = _make_buddy()
+	var node: Node3D = _buddies[p]
+	var bot := p.buddy
+	var seconds := GameClock.anim_time  # holds still on pause, like the fishing float
+	var excite := BUDDY_HAPPY_BOB if bot.reaction() == "goal" else 1.0
+	var bob := sin(seconds * BUDDY_BOB_RATE * excite) * BUDDY_BOB_M * excite
+	var shake := sin(seconds * BUDDY_SHIVER_RATE) * BUDDY_SHIVER_M if bot.reaction() == "storm" else 0.0
+	var px := bot.global_position
+	node.position = Space.to_3d(px, terrain.height_at_px(px) + BUDDY_ALT_M + bob) + Vector3(shake, 0, 0)
+	if bot.velocity.length() > MOVE_SPEED_MIN:
+		node.rotation.y = atan2(bot.velocity.x, bot.velocity.y)
+
+
+## A round body with one eye on its +Z face (the front).
+func _make_buddy() -> Node3D:
+	var root := Node3D.new()
+	root.name = "BuddyBot"
+	root.add_child(_ball(BUDDY_R_M, BUDDY_BODY))
+	var eye := _ball(BUDDY_EYE_R_M, BUDDY_EYE)
+	eye.position.z = BUDDY_R_M
+	root.add_child(eye)
+	add_child(root)
+	return root
+
+
+func _ball(radius: float, color: Color) -> MeshInstance3D:
+	var mesh := SphereMesh.new()
+	mesh.radius = radius
+	mesh.height = radius * 2.0
+	var mat := StandardMaterial3D.new()
+	mat.albedo_color = color
+	var node := MeshInstance3D.new()
+	node.mesh = mesh
+	node.material_override = mat
+	return node
 
 
 ## The float of a player's fishing line: it bobs on the water, and dips under on a bite.

@@ -272,6 +272,7 @@ func _finish(g: Dictionary) -> void:
 		world.give_items(reward)
 	if not _silent:
 		goal_done.emit(g, reward)
+		world.goal_finished.emit()
 
 
 # --- Saving -------------------------------------------------------------------

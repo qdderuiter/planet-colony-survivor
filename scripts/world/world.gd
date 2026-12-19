@@ -27,6 +27,10 @@ signal goal_event(event: String, n: int)
 ## A weather event (see Weather.EVENTS) began or ran its course.
 signal weather_started(id: String)
 signal weather_ended(id: String)
+## A colony log goal was finished (not while an old save is loaded).
+signal goal_finished
+## A deposit was pinged by a scan. Hook for the scanner pulse (#223) to emit.
+signal scanned(cell: Vector2i)
 
 const TILE := 64
 const WATER_SOURCE := 0

@@ -19,6 +19,7 @@ extends Node
 ## the player at its left wall so the upgrade hint shows.
 ## spire=<0..1> (with demo=1) adds the Signal spire, fully stocked and charged that far (1 = signal sent).
 ## turbine=1 (with demo=1) adds a wind turbine beside the player; on a revision without the building it adds nothing.
+## buddy=1 gives the player the buddy bot; on a revision without it this adds nothing.
 ## beacon=1 (with demo=1) adds two waypoint beacons beside the player; on a revision without the building it adds nothing.
 ## drill_full=1 (with demo=1) fills the demo drill to capacity: the beacon lights and the "Output full" tag shows.
 ## face_drill=1 (with demo=1) stands the player beside the demo drill, facing it, so its tag and card show.
@@ -145,6 +146,8 @@ func _ready() -> void:
 	if args.has("pickups"):
 		_spawn_test_pickups(main, int(args.pickups))
 	_demo_gear(main)
+	if args.get("buddy", "0") == "1" and main.get_node("Logic/Objects/Player1").has_method("add_buddy"):
+		main.get_node("Logic/Objects/Player1").add_buddy()
 	cam.snap_to_target()
 	if args.has("weather"):  # weather=<event id> [weather_at=<hours after its start, negative = before>]
 		_set_weather(args.weather, float(args.get("weather_at", "4")))
