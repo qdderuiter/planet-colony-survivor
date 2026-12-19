@@ -97,10 +97,19 @@ func setup(p_world: World, p_terrain: TerrainView, p_camera: CameraRig = null) -
 func set_lamps_enabled(on: bool) -> void:
 	enabled = on
 	if _mmi != null:
-		_mmi.visible = enabled and _mm.visible_instance_count > 0
-	if enabled:
+		_mmi.visible = _lamps_active() and _mm.visible_instance_count > 0
+	if _lamps_active():
 		_refresh_age = REFRESH_INTERVAL
 		refresh()
+	else:
+		if _mm != null:
+			_mm.visible_instance_count = 0
+		_last_states.clear()
+		_refresh_age = REFRESH_INTERVAL
+
+
+func _lamps_active() -> bool:
+	return enabled and GameSettings.machine_lamps
 
 
 func visible_lamp_count() -> int:
@@ -136,8 +145,12 @@ func batch_node() -> MultiMeshInstance3D:
 func _process(delta: float) -> void:
 	if world == null or _mm == null:
 		return
-	if not enabled:
-		_mmi.visible = false
+	if not _lamps_active():
+		if _mmi.visible or _mm.visible_instance_count > 0:
+			_mm.visible_instance_count = 0
+			_last_states.clear()
+			_mmi.visible = false
+		_refresh_age = REFRESH_INTERVAL
 		return
 	_refresh_age += GameClock.scaled(delta)
 	if _refresh_age >= REFRESH_INTERVAL:
@@ -149,9 +162,11 @@ func _process(delta: float) -> void:
 func refresh() -> void:
 	if world == null or _mm == null:
 		return
-	if not enabled:
+	if not _lamps_active():
 		_mm.visible_instance_count = 0
+		_last_states.clear()
 		_mmi.visible = false
+		_refresh_age = REFRESH_INTERVAL
 		return
 
 	var focus := _focus_px()

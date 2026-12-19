@@ -4095,6 +4095,57 @@ func _test_status_lamps(main: Node) -> void:
 	check(not TagLayout.blocked(moved[0], [] as Array[Rect2], lamp_rects), "a tag over a status lamp is moved clear of it")
 	check(main.hud.status_lamps == lamps, "the HUD lays its tags out around the status lamps")
 
+	# #369: Settings toggle for machine lamps and no lamp/name-tag overlap at 1600x900
+	var saved_lamps_setting := GameSettings.machine_lamps
+	GameSettings.machine_lamps = false
+	GameSettings.save()
+	GameSettings.machine_lamps = true
+	GameSettings.load_and_apply()
+	check(not GameSettings.machine_lamps, "machine_lamps setting saves and loads back")
+	lamps.refresh()
+	check(not lamps.batch_node().visible and lamps.visible_lamp_count() == 0, "machine_lamps=false hides status lamps")
+	GameSettings.machine_lamps = true
+	GameSettings.save()
+	lamps._process(0.01)
+	check(lamps.batch_node().visible and lamps.visible_lamp_count() > 0, "machine_lamps=true shows status lamps again")
+
+	var menu_lamps: Control = load("res://scenes/menu/main_menu.tscn").instantiate()
+	add_child(menu_lamps)
+	menu_lamps._on_settings()
+	var lamp_toggle: CheckButton = null
+	for cb in menu_lamps._panel.find_children("*", "CheckButton", true, false):
+		if (cb as CheckButton).text == "MACHINE LAMPS":
+			lamp_toggle = cb as CheckButton
+			break
+	check(lamp_toggle != null and lamp_toggle.button_pressed == GameSettings.machine_lamps, "Settings menu has MACHINE LAMPS toggle reflecting current setting")
+	if lamp_toggle != null:
+		lamp_toggle.button_pressed = false
+		check(not GameSettings.machine_lamps, "toggling MACHINE LAMPS off updates GameSettings.machine_lamps")
+		lamps._process(0.01)
+		check(not lamps.batch_node().visible, "toggling MACHINE LAMPS off hides lamps")
+		lamp_toggle.button_pressed = true
+		check(GameSettings.machine_lamps, "toggling MACHINE LAMPS on restores GameSettings.machine_lamps")
+	menu_lamps.free()
+	lamps.refresh()
+
+	var cam3d: Camera3D = main.camera.camera if main.camera.get("camera") != null else main.get_viewport().get_camera_3d()
+	var view_1600 := Rect2(0, 0, 1600, 900)
+	var live_lamp_rects := lamps.screen_rects(cam3d)
+	check(not live_lamp_rects.is_empty(), "visible machine lamps report screen rects at 1600x900")
+	var wanted_tags: Array[Rect2] = []
+	for lr in live_lamp_rects:
+		wanted_tags.append(Rect2(lr.position + Vector2(-20, 2), Vector2(88, 22)))
+	var resolved_tags := TagLayout.resolve(wanted_tags, live_lamp_rects, view_1600)
+	var any_overlap := false
+	for tag_r in resolved_tags:
+		for lr in live_lamp_rects:
+			if tag_r.intersects(lr):
+				any_overlap = true
+	check(not any_overlap, "resolved name tags do not overlap status lamps at 1600x900")
+
+	GameSettings.machine_lamps = saved_lamps_setting
+	GameSettings.save()
+
 	world.remove_building(near_cell)
 	world.remove_building(far_cell)
 	world.power.ratio = prev_ratio
