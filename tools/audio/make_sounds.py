@@ -148,3 +148,173 @@ def storm_loop():
 save("birds", birds_loop(), 0.5)
 save("crickets", crickets_loop(), 0.35)
 save("storm", storm_loop(), 0.75)
+
+# UI and positional machine sound set (#217): dedicated RNG so existing WAV bytes stay deterministic.
+rng_sfx = np.random.default_rng(217)
+
+
+def _sfx_noise(sec):
+    return rng_sfx.standard_normal(int(sec * SR))
+
+
+def _tone(freq, dur, attack=0.004, decay=20.0):
+    t = np.arange(int(dur * SR)) / SR
+    env = np.minimum(1.0, t / max(attack, 1e-5)) * np.exp(-t * decay)
+    return np.sin(2 * np.pi * freq * t) * env
+
+
+def ui_hover():
+    return _tone(980.0, 0.045, attack=0.003, decay=70.0) * 0.7 + _tone(1470.0, 0.045, attack=0.003, decay=90.0) * 0.25
+
+
+def ui_click():
+    t = np.arange(int(0.065 * SR)) / SR
+    body = np.sin(2 * np.pi * (620.0 * np.exp(-t * 18.0) + 240.0) * t) * np.exp(-t * 55.0)
+    tick = lowpass(_sfx_noise(0.065), 0.5) * np.exp(-t * 95.0) * 0.35
+    return body + tick
+
+
+def ui_back():
+    t = np.arange(int(0.09 * SR)) / SR
+    f = np.linspace(520.0, 290.0, len(t))
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t * 32.0)
+
+
+def build_open():
+    a = _tone(392.0, 0.10, attack=0.006, decay=22.0)
+    b = _tone(587.33, 0.12, attack=0.006, decay=20.0)
+    out = np.zeros(int(0.16 * SR))
+    out[: len(a)] += a * 0.7
+    s = int(0.04 * SR)
+    out[s : s + len(b)] += b * 0.8
+    return out
+
+
+def build_close():
+    a = _tone(523.25, 0.09, attack=0.005, decay=26.0)
+    b = _tone(349.23, 0.12, attack=0.005, decay=22.0)
+    out = np.zeros(int(0.16 * SR))
+    out[: len(a)] += a * 0.65
+    s = int(0.04 * SR)
+    out[s : s + len(b)] += b * 0.75
+    return out
+
+
+def build_focus():
+    return _tone(740.0, 0.04, attack=0.002, decay=75.0)
+
+
+def build_pick():
+    t = np.arange(int(0.09 * SR)) / SR
+    snap = np.sin(2 * np.pi * 520.0 * t) * np.exp(-t * 45.0) * 0.6
+    ring = np.sin(2 * np.pi * 1040.0 * t) * np.exp(-t * 32.0) * 0.45
+    return snap + ring
+
+
+def build_place():
+    dur = 0.18
+    t = np.arange(int(dur * SR)) / SR
+    thud = np.sin(2 * np.pi * (145.0 * np.exp(-t * 20.0) + 52.0) * t) * np.exp(-t * 22.0)
+    clack = lowpass(_sfx_noise(dur), 0.35) * np.exp(-t * 42.0) * 0.55
+    return thud * 0.9 + clack
+
+
+def build_remove():
+    dur = 0.22
+    t = np.arange(int(dur * SR)) / SR
+    n = _sfx_noise(dur)
+    whoosh = (lowpass(n, 0.45) - lowpass(n, 0.08)) * np.sin(np.pi * t / dur) ** 1.4
+    drop = np.sin(2 * np.pi * np.cumsum(np.linspace(260.0, 95.0, len(t))) / SR) * np.exp(-t * 14.0) * 0.35
+    return whoosh * 0.8 + drop
+
+
+def build_error():
+    dur = 0.18
+    t = np.arange(int(dur * SR)) / SR
+    low = (np.sin(2 * np.pi * 165.0 * t) + 0.5 * np.sin(2 * np.pi * 196.0 * t)) * np.exp(-t * 18.0)
+    gate = np.where((t < 0.075) | (t > 0.09), 1.0, 0.25)
+    return low * gate
+
+
+def goal_chime():
+    # Warm rising major triad arpeggio (D5 -> F#5 -> A5 -> D6)
+    notes = [(587.33, 0.0, 0.45), (739.99, 0.09, 0.45), (880.0, 0.18, 0.50), (1174.66, 0.27, 0.60)]
+    out = np.zeros(int(0.92 * SR))
+    for freq, start_s, dur in notes:
+        s = int(start_s * SR)
+        tone = _tone(freq, dur, attack=0.008, decay=6.5) + 0.3 * _tone(freq * 2.0, dur, attack=0.008, decay=11.0)
+        end = min(s + len(tone), len(out))
+        out[s:end] += tone[: end - s] * 0.6
+    return out
+
+
+def alert_chime():
+    # Distinct soft two-tone notification pulse (E5 -> B4)
+    out = np.zeros(int(0.46 * SR))
+    a = _tone(659.25, 0.20, attack=0.01, decay=11.0)
+    b = _tone(493.88, 0.26, attack=0.01, decay=9.0)
+    out[: len(a)] += a * 0.75
+    s = int(0.16 * SR)
+    out[s : s + len(b)] += b * 0.85
+    return out
+
+
+def loop_smelter():
+    sec = 4.0
+    t = np.arange(int(sec * SR)) / SR
+    hum = 0.55 * np.sin(2 * np.pi * 62.0 * t) + 0.30 * np.sin(2 * np.pi * 124.0 * t) + 0.15 * np.sin(2 * np.pi * 186.0 * t)
+    roar = lowpass(_sfx_noise(sec), 0.05) * (0.65 + 0.35 * np.sin(2 * np.pi * 1.5 * t)) * 0.7
+    return loopable(hum * 0.6 + roar, 0.4)
+
+
+def loop_drill():
+    sec = 4.0
+    t = np.arange(int(sec * SR)) / SR
+    pulse = 0.65 + 0.35 * np.sin(2 * np.pi * 6.0 * t)
+    motor = (0.55 * np.sin(2 * np.pi * 88.0 * t) + 0.28 * np.sin(2 * np.pi * 176.0 * t)) * pulse
+    grit = lowpass(_sfx_noise(sec), 0.16) * (0.5 + 0.5 * np.maximum(0.0, np.sin(2 * np.pi * 6.0 * t))) * 0.55
+    return loopable(motor + grit, 0.4)
+
+
+def loop_extractor():
+    sec = 4.0
+    t = np.arange(int(sec * SR)) / SR
+    throb = 0.6 + 0.4 * np.sin(2 * np.pi * 2.5 * t)
+    sub = (0.65 * np.sin(2 * np.pi * 52.0 * t) + 0.25 * np.sin(2 * np.pi * 104.0 * t)) * throb
+    hiss = lowpass(_sfx_noise(sec), 0.10) * (0.35 + 0.65 * np.maximum(0.0, np.sin(2 * np.pi * 2.5 * t))) * 0.45
+    return loopable(sub + hiss, 0.4)
+
+
+def loop_solar():
+    sec = 4.0
+    t = np.arange(int(sec * SR)) / SR
+    shimmer = 0.75 + 0.25 * np.sin(2 * np.pi * 0.75 * t)
+    pad = (0.55 * np.sin(2 * np.pi * 220.0 * t) + 0.30 * np.sin(2 * np.pi * 330.0 * t) + 0.15 * np.sin(2 * np.pi * 440.0 * t)) * shimmer
+    return loopable(pad, 0.5)
+
+
+def loop_pole():
+    sec = 4.0
+    t = np.arange(int(sec * SR)) / SR
+    buzz = 0.45 * np.sin(2 * np.pi * 60.0 * t) + 0.35 * np.sin(2 * np.pi * 120.0 * t) + 0.15 * np.sin(2 * np.pi * 180.0 * t)
+    return loopable(buzz, 0.4)
+
+
+save("ui_hover", ui_hover(), 0.45)
+save("ui_click", ui_click(), 0.65)
+save("ui_back", ui_back(), 0.55)
+save("build_open", build_open(), 0.6)
+save("build_close", build_close(), 0.55)
+save("build_focus", build_focus(), 0.45)
+save("build_pick", build_pick(), 0.6)
+save("build_place", build_place(), 0.75)
+save("build_remove", build_remove(), 0.65)
+save("build_error", build_error(), 0.6)
+save("goal_chime", goal_chime(), 0.7)
+save("alert_chime", alert_chime(), 0.6)
+save("loop_smelter", loop_smelter(), 0.6)
+save("loop_drill", loop_drill(), 0.6)
+save("loop_extractor", loop_extractor(), 0.6)
+save("loop_solar", loop_solar(), 0.35)
+save("loop_pole", loop_pole(), 0.25)
+

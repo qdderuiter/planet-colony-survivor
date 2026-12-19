@@ -156,6 +156,7 @@ func _ready() -> void:
 		await _test_forage()
 		await _test_gear()
 		await _test_adaptive_audio()
+		await _test_ui_and_machine_sfx()
 
 	if run_art:
 		await _test_colony_capture()
@@ -6015,3 +6016,111 @@ func _test_adaptive_audio() -> void:
 	main.queue_free()
 	await get_tree().process_frame
 	_clear_test_saves()
+
+
+## UI sound set, positional machine loops, pitch jitter, SFX slider persistence, and CC0 credits (#217).
+func _test_ui_and_machine_sfx() -> void:
+	print("UI and machine sound set (#217)")
+	var tag := "[#217] "
+
+	# 1. Every UI action in the list of 12 plays its sound id (verified via signal spy).
+	check(Sfx.UI_ACTIONS.size() == 12, tag + "UI_ACTIONS lists exactly 12 UI sound ids")
+	var sfx := Sfx.new()
+	add_child(sfx)
+	var seen_ids: Array[String] = []
+	var seen_pitches: Array[float] = []
+	sfx.played.connect(func(id: String, pitch: float, _vol: float) -> void:
+		seen_ids.append(id)
+		seen_pitches.append(pitch))
+	var all_played := true
+	for id: String in Sfx.UI_ACTIONS:
+		if not sfx.play_sound(id):
+			all_played = false
+	check(all_played and seen_ids == Sfx.UI_ACTIONS,
+		tag + "every one of the 12 UI actions plays its sound id and emits played signal")
+
+	# 2. Pitch jitter stays within 0.95..1.05 for all SOUNDS rows and random samples.
+	var jitter_ok := true
+	for id: String in Sfx.SOUNDS:
+		for r in [0.0, 0.25, 0.5, 0.75, 1.0]:
+			var p := Sfx.sample_pitch(id, r)
+			if p < Sfx.PITCH_MIN or p > Sfx.PITCH_MAX:
+				jitter_ok = false
+	for p: float in seen_pitches:
+		if p < Sfx.PITCH_MIN or p > Sfx.PITCH_MAX:
+			jitter_ok = false
+	check(jitter_ok, tag + "pitch jitter stays within %.2f..%.2f across all sounds" % [Sfx.PITCH_MIN, Sfx.PITCH_MAX])
+
+	# 3. Positional machine loops (smelter, drill, vein_extractor, solar, power_pole):
+	#    audible within 8 cells, linear fade, max 6 concurrent nearest-first.
+	var types_ok := (
+		Sfx.loop_id_for("smelter") == "loop_smelter"
+		and Sfx.loop_id_for("drill") == "loop_drill"
+		and Sfx.loop_id_for("vein_extractor") == "loop_extractor"
+		and Sfx.loop_id_for("solar") == "loop_solar"
+		and Sfx.loop_id_for("power_pole") == "loop_pole"
+		and Sfx.loop_id_for("crate") == ""
+	)
+	check(types_ok, tag + "all 5 machine types map to loop ids and non-machines return empty")
+
+	var atten_ok := (
+		is_equal_approx(Sfx.linear_attenuation(0.0), 1.0)
+		and is_equal_approx(Sfx.linear_attenuation(4.0), 0.5)
+		and is_equal_approx(Sfx.linear_attenuation(8.0), 0.0)
+		and is_equal_approx(Sfx.linear_attenuation(10.0), 0.0)
+	)
+	check(atten_ok, tag + "machine loop attenuation fades linearly across 8 cells")
+
+	var candidates: Array[Dictionary] = [
+		{"id": "power_pole", "cell": Vector2(7.0, 0.0)},
+		{"id": "solar", "cell": Vector2(1.0, 0.0)},
+		{"id": "smelter", "cell": Vector2(5.0, 0.0)},
+		{"id": "drill", "cell": Vector2(3.0, 0.0)},
+		{"id": "vein_extractor", "cell": Vector2(2.0, 0.0)},
+		{"id": "smelter", "cell": Vector2(6.0, 0.0)},
+		{"id": "drill", "cell": Vector2(4.0, 0.0)},
+		{"id": "solar", "cell": Vector2(9.0, 0.0)},  # beyond 8 cells: excluded
+		{"id": "crate", "cell": Vector2(0.5, 0.0)},  # not a machine: excluded
+	]
+	var selected := Sfx.select_machine_loops(candidates, Vector2.ZERO, Sfx.MACHINE_RADIUS_CELLS, Sfx.MAX_MACHINE_LOOPS)
+	var dists_sorted := true
+	for i in range(1, selected.size()):
+		if float(selected[i].dist_cells) < float(selected[i - 1].dist_cells):
+			dists_sorted = false
+	var nearest_ok := (
+		selected.size() == Sfx.MAX_MACHINE_LOOPS
+		and dists_sorted
+		and is_equal_approx(float(selected[0].dist_cells), 1.0)
+		and is_equal_approx(float(selected[selected.size() - 1].dist_cells), 6.0)
+		and selected[0].loop_id == "loop_solar"
+	)
+	check(nearest_ok, tag + "at most 6 machine loops play at once, nearest first, excluding > 8 cells")
+	sfx.queue_free()
+
+	# 4. SFX bus slider changes volume in saved config.
+	var prev_sfx := GameSettings.sfx_volume
+	var menu := MainMenu.new()
+	add_child(menu)
+	menu._on_settings()
+	var s_sfx := menu._panel.find_child("SFXSlider", true, false) as HSlider
+	check(s_sfx != null, tag + "settings screen includes SFXSlider")
+	if s_sfx != null:
+		s_sfx.value = 35
+		GameSettings.sfx_volume = 0.9
+		GameSettings.load_and_apply()
+		check(is_equal_approx(GameSettings.sfx_volume, 0.35),
+			tag + "SFX slider persists updated volume to saved config")
+	menu.queue_free()
+	GameSettings.sfx_volume = prev_sfx
+	GameSettings.apply()
+	GameSettings.save()
+
+	# 5. CC0 sources listed in docs/audio-credits.md for every sound asset and sfx.gd.
+	var credits_text := FileAccess.get_file_as_string("res://docs/audio-credits.md")
+	var all_credited := credits_text.contains("sfx.gd") and credits_text.contains("CC0-1.0")
+	for id: String in Sfx.SOUNDS:
+		var fname := String(Sfx.SOUNDS[id].path).get_file()
+		if not credits_text.contains(fname):
+			all_credited = false
+	check(all_credited, tag + "docs/audio-credits.md lists CC0 entries for all Sfx WAVs and sfx.gd")
+	await get_tree().process_frame

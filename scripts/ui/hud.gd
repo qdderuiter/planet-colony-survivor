@@ -72,6 +72,7 @@ var stats_panel: StatsPanel
 var hotbar: QuickHotbar
 var bars: Array[InventoryBar] = []  # one per player, in player order
 var juice: Juice
+var sfx: Sfx
 
 
 ## The full help text; the smelter line is built from the building data so its cost never goes stale.
@@ -208,6 +209,7 @@ func set_stats(stats: Stats) -> void:
 
 
 func _on_goal_done(g: Dictionary, _reward: Dictionary) -> void:
+	Sfx.trigger("goal_chime")
 	if g.id == "send_signal":  # the last goal: the signal's big message
 		show_big(SignalSpire.MESSAGE)
 
@@ -273,6 +275,13 @@ func add_player(p: Player) -> void:
 	if players.size() == 1 and p.world != null:
 		_connect_colony(p.world.colony)
 		deposit_list.world = p.world
+		sfx = Sfx.new()
+		sfx.name = "Sfx"
+		sfx.world = p.world
+		sfx.listener = p
+		add_child(sfx)
+		p.world.building_placed.connect(func(_b: Building) -> void: sfx.play_sound("build_place"))
+		p.world.building_removed.connect(func(_b: Building) -> void: sfx.play_sound("build_remove"))
 	_info_target.append(null)
 	_info_time.append(0.0)
 	_info_text.append("")
