@@ -19,6 +19,7 @@ extends Node
 ## the player at its left wall so the upgrade hint shows.
 ## spire=<0..1> (with demo=1) adds the Signal spire, fully stocked and charged that far (1 = signal sent).
 ## turbine=1 (with demo=1) adds a wind turbine beside the player; on a revision without the building it adds nothing.
+## beacon=1 (with demo=1) adds two waypoint beacons beside the player; on a revision without the building it adds nothing.
 ## drill_full=1 (with demo=1) fills the demo drill to capacity: the beacon lights and the "Output full" tag shows.
 ## goals=<n> marks the first n goals done; log=1 opens the colony log (L); toast=<n> shows the toast of goal n finishing.
 ## stats=<items|power|colony> opens the G stats panel after a made-up day and a half of production (item=<id> selects an item).
@@ -50,6 +51,7 @@ const COLONY_LAYOUT: Array = [
 	["burner_gen", 1, Vector2i(-6, 3)],
 ]
 const TURBINE_OFFSET := Vector2i(-5, -1)  # cells from the demo drill: left of the player, clear of the base
+const BEACON_OFFSETS: Array[Vector2i] = [Vector2i(-4, 1), Vector2i(1, -2)]  # cells from the demo drill
 ## Where the player stands, in cells from the centre of the crash pod's cell (just left of the silo).
 const TOAST_HOLD := 1.5  # seconds left on a toast that is fully faded in (HUD.TOAST_SECONDS is 2.5)
 const COLONY_PLAYER := Vector2(-5.9, 1.6)
@@ -377,6 +379,11 @@ func _demo_base(main: Node) -> void:
 				break
 	if args.get("turbine", "0") == "1" and Buildings.DEFS.has("wind_turbine"):
 		_demo_turbine(world, iron + TURBINE_OFFSET)
+	if args.get("beacon", "0") == "1" and Buildings.DEFS.has("beacon"):
+		for offset: Vector2i in BEACON_OFFSETS:
+			var spot := iron + offset
+			world.gen.deposits.erase(spot)
+			world.place_building("beacon", spot)
 	var p: Player = main.get_node("Logic/Objects/Player1")
 	p.global_position = world.center_of(iron + Vector2i(-2, 2))
 	if args.has("hotbar"):  # hotbar=id,id,...: recently placed buildings, newest first

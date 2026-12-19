@@ -1,5 +1,7 @@
 # Plan: save and load
 
+Status: done.
+
 Written by Opus on 2026-12-12 for Quinten's ask "Save/load menu can be added". Implemented by Sonnet on one branch, one merge-commit PR. Builds on the save-ready state from PR 62 (`World.snapshot()` / `World.restore()`, `to_save`/`from_save` on buildings, inventory, colony and settlers).
 
 ## 1. Player-facing behaviour

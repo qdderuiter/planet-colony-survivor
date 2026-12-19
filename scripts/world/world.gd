@@ -463,6 +463,9 @@ func placement_error(id: String, anchor: Vector2i, rot := 0) -> String:
 			return "Something is already here"
 	if Buildings.is_unique(id) and find_building(id) != null:
 		return "Only one spire"
+	var limit := Buildings.max_of(id)
+	if limit > 0 and buildings.values().filter(func(b: Building) -> bool: return b.id == id).size() >= limit:
+		return "Only %d of these can stand" % limit
 	if not Buildings.is_unlocked(id, seen_items):
 		return Buildings.unlock_hint(id, seen_items)
 	for c in cells:
@@ -595,7 +598,11 @@ func remove_building(cell: Vector2i) -> Building:
 		_set_deposit_tile(b.cell)
 		terrain_view.update_deposit(b.cell)
 	building_removed.emit(b)
+	b.collision_layer = 0
+	b.collision_mask = 0
 	b.queue_free()
+	if b.get_parent() != null:
+		b.get_parent().remove_child(b)  # drop its StaticBody2D from physics right away
 	return b
 
 

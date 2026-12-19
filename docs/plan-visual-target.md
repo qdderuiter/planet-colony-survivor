@@ -1,5 +1,7 @@
 # Plan: visual target "stylized indie UE5" on Godot
 
+Status: active. Tickets come from it (tracker #97).
+
 Owner goal (2026-12-13): the best graphics this project can reach, using a light or low-budget UE5 indie game as the bar, with solid gameplay and great frame rate. This plan sets the target, the budgets and who does what. Tickets come from it; it is not itself a ticket.
 
 ## Is it reasonable?

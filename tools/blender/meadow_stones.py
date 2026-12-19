@@ -5,7 +5,8 @@ import random
 import bpy
 
 
-PALETTE = ((.69, .29, .26), (.32, .36, .41), (.71, .51, .29))
+# Linear RGB companions to the grey, teal and brown mineral facets.
+PALETTE = ((.32, .31, .28), (.04, .29, .27), (.41, .23, .10))
 # x, y, radius, palette index. Leave the skirt centre clear for the boulder.
 LAYOUTS = {
 	"pebbles": [(-.075, .015, .096, 0), (.089, -.047, .064, 1), (.105, .064, .043, 2)],

@@ -56,6 +56,7 @@ var _card_turn := -1  # which resident of a habitat the next E shows
 var log_open := false  # the colony log is open (player 1 only): blocks movement and mining
 var sprite: ColonistSprite
 var fishing := Fishing.new()
+var travel := BeaconTravel.new()
 var _water_press := 0.0  # seconds the use key has been held on water (0 = no press started there)
 var _prefix := "p1_"
 var _mouse_age := MOUSE_IDLE  # seconds since the mouse last moved
@@ -114,6 +115,7 @@ func from_save(d: Dictionary) -> void:
 		if Buildings.DEFS.has(id) and not recent_buildings.has(id) and recent_buildings.size() < HOTBAR_SIZE:
 			recent_buildings.append(id)
 	fishing.stop()
+	travel.stop()
 	velocity = Vector2.ZERO
 	if sprite:
 		sprite.face(facing)
@@ -127,6 +129,12 @@ func _physics_process(delta: float) -> void:
 			_process_panel()
 		elif not log_open:
 			_process_build_input(delta)
+		return
+	travel.tick(self, delta)
+	if travel.is_active():  # mid-trip: stand still and ignore every key
+		velocity = Vector2.ZERO
+		mine_progress = 0.0
+		sprite.move(0.0)
 		return
 	var panel_open := panel_machine != null  # a panel opened or closed this frame does not also trigger use
 	var blocked := panel_open or log_open

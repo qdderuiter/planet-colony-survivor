@@ -1,0 +1,143 @@
+name: Update Changelog
+
+# Generates a concise Unreleased CHANGELOG.md from Conventional Commits on main.
+# Opens/updates one rolling PR (chore/changelog) — no tags, no version bumps, no GitHub Releases until MVP.
+# Tip: set a fine-grained PAT secret named CHANGELOG_TOKEN (contents:write, pull-requests:write) so
+# the rolling PR triggers pull_request CI checks required by Protect main. Without it, the changelog
+# still publishes to the workflow run Step Summary and updates chore/changelog.
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: changelog-update
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  changelog:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      !startsWith(github.event.head_commit.message, 'chore(docs): update CHANGELOG.md')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          token: ${{ secrets.CHANGELOG_TOKEN || github.token }}
+
+      - name: Generate Unreleased CHANGELOG.md
+        env:
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'EOF'
+          import os, pathlib, re, subprocess
+
+          repo = os.environ["REPO"]
+          raw = subprocess.check_output(
+              ["git", "log", "--no-merges", "--format=%H%x1f%h%x1f%ad%x1f%s", "--date=short", "-n", "120"],
+              text=True,
+              encoding="utf-8",
+          )
+
+          SECTIONS = [
+              ("feat", "Features"),
+              ("fix", "Fixes"),
+              ("perf", "Performance"),
+              ("refactor", "Refactors"),
+              ("docs", "Documentation"),
+              ("test", "Tests"),
+              ("ci", "CI & Workflow"),
+              ("chore", "Chores"),
+          ]
+          groups = {label: [] for _, label in SECTIONS}
+          other = []
+          cc_re = re.compile(r"^(feat|fix|perf|refactor|docs|test|ci|chore|build|style|revert)(?:\(([^)]+)\))?(!)?:\s*(.+)$")
+
+          for line in raw.splitlines():
+              parts = line.split("\x1f")
+              if len(parts) != 4:
+                  continue
+              full_sha, short_sha, date, subj = parts
+              if subj.startswith("chore(docs): update CHANGELOG.md"):
+                  continue
+              if subj.startswith("[wip]"):
+                  continue
+              link = f"[`{short_sha}`](https://github.com/{repo}/commit/{full_sha})"
+              m = cc_re.match(subj)
+              if m:
+                  kind, scope, bang, desc = m.groups()
+                  prefix = f"**{scope}:** " if scope else ""
+                  brk = "**BREAKING:** " if bang else ""
+                  entry = f"- {brk}{prefix}{desc} ({date}, {link})"
+                  label = dict(SECTIONS).get(kind)
+                  if label:
+                      groups[label].append(entry)
+                  else:
+                      other.append(entry)
+              else:
+                  other.append(f"- {subj} ({date}, {link})")
+
+          lines = [
+              "# Changelog",
+              "",
+              "Auto-generated from commits on `main`. No formal releases or tags are cut until the playable MVP.",
+              "",
+              "## Unreleased",
+              "",
+          ]
+          for _, label in SECTIONS:
+              if groups[label]:
+                  lines.append(f"### {label}")
+                  lines.extend(groups[label])
+                  lines.append("")
+          if other:
+              lines.append("### Other")
+              lines.extend(other)
+              lines.append("")
+
+          content = "\n".join(lines).rstrip() + "\n"
+          pathlib.Path("CHANGELOG.md").write_text(content, encoding="utf-8")
+          summary = os.environ.get("GITHUB_STEP_SUMMARY")
+          if summary:
+              with open(summary, "a", encoding="utf-8") as sf:
+                  sf.write(content)
+          print(f"Wrote CHANGELOG.md ({len(lines)} lines).")
+          EOF
+
+      - name: Open or update rolling changelog PR
+        env:
+          GH_TOKEN: ${{ secrets.CHANGELOG_TOKEN || github.token }}
+          HAS_CUSTOM_TOKEN: ${{ secrets.CHANGELOG_TOKEN != '' }}
+          REPO: ${{ github.repository }}
+        run: |
+          if [ -z "$(git status --porcelain -- CHANGELOG.md)" ]; then
+            echo "CHANGELOG.md unchanged."
+            exit 0
+          fi
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          BRANCH="chore/changelog"
+          git checkout -B "$BRANCH"
+          git add CHANGELOG.md
+          git commit -m "chore(docs): update CHANGELOG.md"
+          git push --force-with-lease origin "$BRANCH"
+          NOTE=""
+          if [ "$HAS_CUSTOM_TOKEN" != "true" ]; then
+            NOTE=$'\n\n_Note: opened with default `GITHUB_TOKEN`, so `pull_request` CI checks did not auto-trigger. Add a `CHANGELOG_TOKEN` secret to trigger checks automatically for `Protect main`._'
+          fi
+          open_count=$(gh pr list --repo "$REPO" --head "$BRANCH" --state open --json number --jq 'length') || {
+            echo "::error::Could not query open PRs for $BRANCH."
+            exit 1
+          }
+          if [ "$open_count" -gt 0 ]; then
+            echo "Updated existing rolling changelog PR."
+          else
+            gh pr create --base main --head "$BRANCH" \
+              --title "chore(docs): update CHANGELOG.md" \
+              --body "Auto-generated \`CHANGELOG.md\` summary of recent commits on \`main\` (no release/tag until MVP).${NOTE}"
+          fi

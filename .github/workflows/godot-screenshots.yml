@@ -29,69 +29,47 @@ on:
 
 concurrency:
   group: godot-shots-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
-
-env:
-  GODOT_TAG: "4.8-stable"
-  GODOT_ZIP: "Godot_v4.8-stable_linux.x86_64.zip"
-  GODOT_BIN_NAME: "Godot_v4.8-stable_linux.x86_64"
 
 jobs:
   capture:
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install Xvfb and Mesa software Vulkan (lavapipe)
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq xvfb mesa-vulkan-drivers vulkan-tools libfontconfig1 libxcursor1 libxinerama1 libxrandr2 libxi6 libasound2t64 >/dev/null
 
-      - name: Cache Godot 4.8.0 Linux binary
-        id: godot-cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/godot-4.8
-          key: godot-${{ env.GODOT_TAG }}-linux-x86_64
-
-      - name: Download Godot 4.8.0 Linux binary
-        if: steps.godot-cache.outputs.cache-hit != 'true'
-        run: |
-          GODOT_DIR="$RUNNER_TEMP/godot-4.8"
-          mkdir -p "$GODOT_DIR"
-          curl -fsSL -o "$GODOT_DIR/$GODOT_ZIP" \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/${GODOT_ZIP}"
-          unzip -q -o "$GODOT_DIR/$GODOT_ZIP" -d "$GODOT_DIR"
-          rm -f "$GODOT_DIR/$GODOT_ZIP"
-          chmod +x "$GODOT_DIR/$GODOT_BIN_NAME"
-
-      - name: Cache Godot imported assets
-        uses: actions/cache@v4
-        with:
-          path: .godot/imported
-          key: godot-4.8-imported-${{ hashFiles('assets/**/*', 'scenes/**/*', 'project.godot') }}
-          restore-keys: |
-            godot-4.8-imported-
-
-      - name: Godot headless import
-        run: |
-          "$RUNNER_TEMP/godot-4.8/$GODOT_BIN_NAME" --headless --path . --import --quit
+      - id: godot
+        uses: ./.github/actions/setup-godot
 
       - name: Capture sanity screenshots
+        env:
+          GODOT_BIN: ${{ steps.godot.outputs.godot-bin }}
+          SEED: ${{ inputs.seed }}
+          ZOOMS: ${{ inputs.zooms }}
+          CLEAN: ${{ inputs.clean }}
+          EXTRA_ARGS: ${{ inputs.extra_args }}
         run: |
           mkdir -p ci-shots
+          extra=()
+          if [ -n "$EXTRA_ARGS" ]; then
+            read -r -a extra <<< "$EXTRA_ARGS"
+          fi
           xvfb-run -a -s "-screen 0 1600x900x24" \
-            "$RUNNER_TEMP/godot-4.8/$GODOT_BIN_NAME" --path . --resolution 1600x900 --fixed-fps 60 \
+            "$GODOT_BIN" --path . --resolution 1600x900 --fixed-fps 60 \
             res://tests/screenshot.tscn -- \
-            out=ci-shots/shot.png seed="${{ inputs.seed }}" zooms="${{ inputs.zooms }}" clean="${{ inputs.clean }}" ${{ inputs.extra_args }}
+            out=ci-shots/shot.png "seed=${SEED}" "zooms=${ZOOMS}" "clean=${CLEAN}" "${extra[@]}"
           ls -lh ci-shots/
 
       - name: Upload screenshots
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: godot-sanity-shots-${{ github.run_id }}
           path: ci-shots/*.png

@@ -118,12 +118,15 @@ const VARIANTS := 3
 const WATER_COLLECT_TIME := 0.9
 
 
-## Path of the glTF model for a deposit or tree type. Plants have three variants (0..2).
+## Plants and rocks use the stable variant selected for each cell.
 func model_path(deposit_type: String, variant: int = 0) -> String:
 	if is_tree(deposit_type):
 		return "res://assets/models/trees/%s.glb" % deposit_type
 	if deposit_type == "plant":
 		return "res://assets/models/deposits/plant_%d.glb" % (variant % VARIANTS)
+	if deposit_type == "rock":
+		const ROCK_MODELS := ["rock", "rock_teal", "rock_brown"]
+		return "res://assets/models/deposits/%s.glb" % ROCK_MODELS[variant % ROCK_MODELS.size()]
 	return "res://assets/models/deposits/%s.glb" % deposit_type
 
 

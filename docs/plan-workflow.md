@@ -1,6 +1,8 @@
 # Plan: a cheaper, steadier ticket workflow
 
-Owner's decision, 2026-12-14. Goal: keep quality high while spending fewer tokens and less time in the shared Godot slot. Rules live in [COLLABORATION.md](../COLLABORATION.md) and [CLAUDE.md](../CLAUDE.md); this page records why.
+Status: active. The decision record behind [COLLABORATION.md](../COLLABORATION.md) and [the coordinator guide](coordinator.md).
+
+Owner's decision, 2026-12-14. Goal: keep quality high while spending fewer tokens and less time in the shared Godot slot. Rules live in [AGENTS.md](../AGENTS.md), [COLLABORATION.md](../COLLABORATION.md) and [the coordinator guide](coordinator.md); this page records why.
 
 ## What cost the most
 
@@ -16,14 +18,14 @@ On 2026-12-13 and 14, most fix rounds were process, not bugs:
 
 | # | Change | Where | Status |
 |---|---|---|---|
-| 1 | The runner fails on script errors and aborts, and the juice checks stop flaking | #353 | Ticket |
-| 2 | Per-area test files; a PR runs its own areas plus a smoke test; full suite on `main` every 5 merges | #357, COLLABORATION.md "Review and auto-merge" | Ticket, rule in place |
-| 3 | Evidence levels `logic`, `UI`, `visual`; one region for visual changes | COLLABORATION.md "Pull request images", CLAUDE.md checklist | In place |
+| 1 | The runner fails on script errors and aborts, and the juice checks stop flaking | #353, PR #426 | In review |
+| 2 | Per-area test files; a PR runs its own areas plus a smoke test; full suite on `main` every 5 merges | #357, coordinator guide "Review dispatch" | Ticket, rule in place |
+| 3 | Evidence levels `logic`, `UI`, `visual`; capture only the affected part, one zoom and region unless the ticket names more | COLLABORATION.md "Pull request images", issue and PR templates | In place (narrowed 2026-12-19) |
 | 4 | Story shape: one player result, at most 3 bullets, files listed, one test, an evidence level | COLLABORATION.md "Story shape", issue templates | In place |
-| 5 | Rewrite large backlog stories: Haiku drafts splits from issue text, the coordinator checks batches of 10 | COLLABORATION.md "Story shape" | In progress |
-| 6 | The coordinator fixes small review findings itself; tickets that share hot files run one at a time | COLLABORATION.md | In place |
-| 7 | Coordinator on `claude-sonnet-5-5`; Opus only for planning | COLLABORATION.md, CLAUDE.md | In place |
-| 8 | Screenshots batched: `zooms=1.25,2.0 clean=both` in one launch | `tests/screenshot.gd`, CLAUDE.md | In place |
+| 5 | Rewrite large backlog stories: Haiku drafts splits from issue text, the coordinator checks batches of 10 | coordinator guide "Backlog" | In progress |
+| 6 | The coordinator fixes small review findings itself; tickets that share hot files run one at a time | coordinator guide | In place |
+| 7 | Coordinator on `claude-sonnet-5-5`; Opus only for planning | coordinator guide | In place |
+| 8 | Screenshots batched: every zoom a ticket needs in one launch (`zooms=...`) | `tests/screenshot.gd`, COLLABORATION.md | In place |
 
 ## Order
 
@@ -34,3 +36,21 @@ On 2026-12-13 and 14, most fix rounds were process, not bugs:
 - Running one area per PR can miss a break in another area. The full run on `main` every 5 merges catches it, with at most 5 suspects.
 - One region per visual change can miss a region-specific problem. A ticket that changes a specific region names it.
 - Small fixes by the coordinator spend coordinator tokens, but far fewer than a new author turn.
+
+## Follow-up, 2026-12-19: workflow review
+
+A review of all agent-facing files found these gaps; the owner asked to fix all of them.
+
+| Gap | Fix | Where |
+|---|---|---|
+| A green run did not prove every test ran: a script error aborted its test silently | Runner fails on script errors (#353); CI fails on any `SCRIPT ERROR` | PR #426, `godot-tests.yml` |
+| Reviews left no trace: #395–#424 merged with no review or comment, and GitHub approvals can't gate PRs that every agent pushes as the owner | Required `review-approved` status, green on an `APPROVED @ <sha>` comment | `review-gate.yml`, COLLABORATION.md "Review and merge" |
+| 18 open PRs at once, and strict up-to-date checks turn each merge into rebuilds for all others | At most 8 open PRs; catch up by merging `main`, so approvals survive | coordinator guide "Open-PR cap", AGENTS.md |
+| The global CLAUDE.md said "run the tests before finishing", so Claude agents queued local Godot runs despite CI-first | "Run the tests" means read CI; lint and type-check are not available | AGENTS.md "Tests and compute", CLAUDE.md |
+| Gemini and Codex reached the GDScript rules only through a link to CLAUDE.md | Shared rules live in AGENTS.md (read by Codex and Antigravity); CLAUDE.md imports it | AGENTS.md, CLAUDE.md |
+| Every delegate read 15 KB of coordinator rules | COLLABORATION.md keeps only ticket work; dispatch, quota and review dispatch moved | [coordinator.md](coordinator.md) |
+| Evidence rules disagreed between COLLABORATION.md, templates and this page; the routing manifest drifted from labels; plans had no status | One evidence rule everywhere; manifest generated by `tools/routing_manifest.py`; every plan starts with `Status:` | templates, `tools/`, `docs/plan-*.md` |
+| The asset-pipeline skill described the 2D sprite and container setup | Rewritten for the 3D `.glb` pipeline | `.claude/skills/asset-pipeline/SKILL.md` |
+| 94 worktrees (53 idle and merged), 1.4 GB of legacy `.agent-workspaces/`, and a fresh import dirtying about 180 `.import` files | `tools/prune-worktrees.ps1`; legacy folders archived; Godot 4.8 import metadata committed | coordinator guide "Housekeeping", PR #427 |
+| `local-compute.ps1` gates every local job but had no check | Parse and PSScriptAnalyzer error rules on PRs | `repo-hygiene.yml` |
+

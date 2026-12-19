@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, "claude/**", "gemini/**", "codex/**"]
+    branches: [main]
   workflow_dispatch:
     inputs:
       tier:
@@ -15,49 +15,50 @@ on:
         options: [all, core, features, art]
 
 concurrency:
-  group: godot-tests-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
-  cancel-in-progress: true
+  group: godot-tests-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 permissions:
   contents: read
-
-env:
-  GODOT_TAG: "4.8-stable"
-  GODOT_ZIP: "Godot_v4.8-stable_linux.x86_64.zip"
-  GODOT_BIN_NAME: "Godot_v4.8-stable_linux.x86_64"
+  pull-requests: read
 
 jobs:
   # Decide which tiers to run in parallel. PRs skip 'art' unless assets/blender/shaders changed.
+  # Never use paths-ignore for docs PRs here because Protect main requires tests (core) and tests (features).
   select-tiers:
     runs-on: ubuntu-latest
     outputs:
       tiers: ${{ steps.pick.outputs.tiers }}
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
       - id: pick
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF: ${{ github.ref }}
+          TIER_INPUT: ${{ inputs.tier }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REPO: ${{ github.repository }}
         run: |
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
-            if [ "${{ inputs.tier }}" = "all" ]; then
+          if [ "$EVENT_NAME" = "workflow_dispatch" ]; then
+            if [ "$TIER_INPUT" = "all" ]; then
               echo 'tiers=["core","features","art"]' >> "$GITHUB_OUTPUT"
             else
-              echo "tiers=[\"${{ inputs.tier }}\"]" >> "$GITHUB_OUTPUT"
+              echo "tiers=[\"${TIER_INPUT}\"]" >> "$GITHUB_OUTPUT"
             fi
-          elif [ "${{ github.event_name }}" = "push" ] && [ "${{ github.ref }}" = "refs/heads/main" ]; then
-            echo 'tiers=["core","features","art"]' >> "$GITHUB_OUTPUT"
-          elif [ "${{ github.event_name }}" = "pull_request" ]; then
-            if git diff --name-only "origin/${{ github.base_ref }}...HEAD" | grep -qE '^(assets/|tools/blender/)|\.gdshader$'; then
+          elif [ "$EVENT_NAME" = "pull_request" ]; then
+            # Note: GitHub's pulls/{n}/files endpoint caps at 3000 files.
+            files=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[].filename') || {
+              echo "::error::Could not list PR #${PR_NUMBER} files."
+              exit 1
+            }
+            if printf '%s\n' "$files" | grep -qE '^(assets/|tools/blender/)|\.gdshader$'; then
               echo 'tiers=["core","features","art"]' >> "$GITHUB_OUTPUT"
             else
               echo 'tiers=["core","features"]' >> "$GITHUB_OUTPUT"
             fi
           else
-            if git diff --name-only HEAD~1..HEAD 2>/dev/null | grep -qE '^(assets/|tools/blender/)|\.gdshader$'; then
-              echo 'tiers=["core","features","art"]' >> "$GITHUB_OUTPUT"
-            else
-              echo 'tiers=["core","features"]' >> "$GITHUB_OUTPUT"
-            fi
+            # push trigger is restricted to branches: [main], so run all tiers.
+            echo 'tiers=["core","features","art"]' >> "$GITHUB_OUTPUT"
           fi
 
   tests:
@@ -69,58 +70,37 @@ jobs:
       matrix:
         tier: ${{ fromJSON(needs.select-tiers.outputs.tiers) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - name: Cache Godot 4.8.0 Linux binary
-        id: godot-cache
-        uses: actions/cache@v4
-        with:
-          path: ${{ runner.temp }}/godot-4.8
-          key: godot-${{ env.GODOT_TAG }}-linux-x86_64
-
-      - name: Download Godot 4.8.0 Linux binary
-        if: steps.godot-cache.outputs.cache-hit != 'true'
-        run: |
-          GODOT_DIR="$RUNNER_TEMP/godot-4.8"
-          mkdir -p "$GODOT_DIR"
-          curl -fsSL -o "$GODOT_DIR/$GODOT_ZIP" \
-            "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/${GODOT_ZIP}"
-          unzip -q -o "$GODOT_DIR/$GODOT_ZIP" -d "$GODOT_DIR"
-          rm -f "$GODOT_DIR/$GODOT_ZIP"
-          chmod +x "$GODOT_DIR/$GODOT_BIN_NAME"
-
-      - name: Cache Godot imported assets
-        uses: actions/cache@v4
-        with:
-          path: .godot/imported
-          key: godot-4.8-imported-${{ hashFiles('assets/**/*', 'scenes/**/*', 'project.godot') }}
-          restore-keys: |
-            godot-4.8-imported-
-
-      - name: Godot headless import
-        run: |
-          "$RUNNER_TEMP/godot-4.8/$GODOT_BIN_NAME" --headless --path . --import --quit
+      - id: godot
+        uses: ./.github/actions/setup-godot
 
       - name: Run headless tests (${{ matrix.tier }})
+        env:
+          GODOT_BIN: ${{ steps.godot.outputs.godot-bin }}
+          TIER: ${{ matrix.tier }}
         run: |
           set -o pipefail
-          "$RUNNER_TEMP/godot-4.8/$GODOT_BIN_NAME" --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- "tier=${{ matrix.tier }}" 2>&1 | tee "test-${{ matrix.tier }}.log"
+          "$GODOT_BIN" --headless --path . res://tests/test_runner.tscn --fixed-fps 60 -- "tier=${TIER}" 2>&1 | tee "test-${TIER}.log"
           rc=${PIPESTATUS[0]}
-          if grep -q "SCRIPT ERROR" "test-${{ matrix.tier }}.log"; then
-            echo "::warning::SCRIPT ERROR detected in test-${{ matrix.tier }}.log (promote to hard fail after #353 lands)."
-            grep -n "SCRIPT ERROR" "test-${{ matrix.tier }}.log" | head -n 20 || true
+          # A script error aborts only its own test function, so the runner can still print ALL PASSED.
+          # The runner also fails on them (#353); this catches errors outside the runner's logger.
+          if grep -q "SCRIPT ERROR" "test-${TIER}.log"; then
+            echo "::error::SCRIPT ERROR in test-${TIER}.log; the lines after each one name the file and line."
+            grep -n -A 2 "SCRIPT ERROR" "test-${TIER}.log" | head -n 40 || true
+            exit 1
           fi
-          if ! grep -q "ALL PASSED" "test-${{ matrix.tier }}.log"; then
-            echo "::error::Final 'ALL PASSED' marker missing from test-${{ matrix.tier }}.log."
+          if ! grep -q "ALL PASSED" "test-${TIER}.log"; then
+            echo "::error::Final 'ALL PASSED' marker missing from test-${TIER}.log."
             exit 1
           fi
           exit "$rc"
 
       - name: Upload test log (${{ matrix.tier }})
         if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: godot-test-log-${{ matrix.tier }}-${{ github.run_id }}
           path: test-${{ matrix.tier }}.log
           if-no-files-found: ignore
-          retention-days: 14
+          retention-days: 7

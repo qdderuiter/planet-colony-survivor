@@ -127,6 +127,16 @@ def compute_report(since: str, until: str, log: Path) -> list[str]:
 	for kind, group in sorted(kinds.items()):
 		waits = [j["waitMin"] for j in group]
 		lines.append(f"| {kind} | {len(group)} | {round(sum(j['runMin'] for j in group))} | {median(waits)} / {p90(waits)} |")
+	lanes: dict[str, list[dict]] = {}
+	for job in jobs:
+		lane = job.get("lane")
+		if lane:
+			lanes.setdefault(lane, []).append(job)
+	if lanes:
+		lines += ["", "| Lane | Count | Run minutes (total) | Wait minutes (median / p90) |", "|---|---|---|---|"]
+		for lane, group in sorted(lanes.items()):
+			waits = [j["waitMin"] for j in group]
+			lines.append(f"| {lane} | {len(group)} | {round(sum(j['runMin'] for j in group), 1)} | {median(waits)} / {p90(waits)} |")
 	lines += ["",
 		f"Slot timeouts (exit {SLOT_TIMEOUT_EXIT}): {sum(1 for j in jobs if j['exit'] == SLOT_TIMEOUT_EXIT)}. "
 		f"Killed jobs (exit {'/'.join(map(str, KILLED_EXITS))}): {sum(1 for j in jobs if j['exit'] in KILLED_EXITS)}."]

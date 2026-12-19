@@ -1,5 +1,7 @@
 # Playtest: the first ten game minutes (issue #135)
 
+Status: done (issue #135). A record of that playtest.
+
 A scripted new player (`tests/playtest_sim.gd`, scene `tests/playtest_sim.tscn`) plays seed 42 at 1x
 through the real paths: Space to mine (`Player._process_use`), the build menu's own card list
 (`player.menu`), `start_placing` + Space (`place_here`), Space on the smelter (`Machine.interact`).
@@ -79,3 +81,65 @@ Issue #152 fixed the drone hub / crate, chapter gating, Space-with-full-hands an
 - With the player standing in front of the crash pod the colonist is drawn as a flat pale-blue x-ray ghost
   (`issue-135/early_hud.png` on the `pr-evidence` branch), not as the sprite with an
   outline; at the start of every run that is the first thing a new player sees. Check the silhouette colour/opacity.
+
+## Past the ten minutes: to the Signal spire (issue #394)
+
+`godot --headless --path . res://tests/playtest_sim.tscn --fixed-fps 60 -- mode=spire` carries the same seed 42
+run on until the signal is sent (add `verbose` for the walking log). It exits 1 if the signal is not out by the
+end of day 10, or if anything stalls. Mining, costs, build menu, recipes, power, weather and settlers are the
+game's own. Walking is straight-line, as above.
+
+What the bot does differently from the first ten minutes:
+
+- One collection tour fills crates with all the raw items the run needs, so salt (61 cells), lithium (65) and
+  uranium (67) are one trip each instead of one per machine batch.
+- It demolishes the drone hub after chapter 2 and turns adjacent hand-off off, then hand-carries every batch.
+  With the hub standing, drones took aluminium to the fabricator's default frame recipe while the bot waited for it.
+- It welcomes each visitor at once, keeps every building within 6 cells of the crash pod (no poles), and runs at 5x.
+
+### Days (seed 42)
+
+| Step | Day and time |
+| --- | --- |
+| Collection tour | day 2 10:00 to day 3 19:00 |
+| Fabricator / refinery | day 3 22:20 / day 4 00:03 |
+| 2 habitats / grow dome / wind turbine / vein extractor | day 4 02:33 to 18:28 |
+| Signal spire built | day 5 09:55 |
+| All 33 parts delivered | day 7 06:13 |
+| **Signal sent** | **day 9** (charging took a little over the nominal 2 days) |
+
+| Chapter | Complete on | What it waits for last |
+| --- | --- | --- |
+| 1 Landfall, 2 Hands off | day 1 | - |
+| 3 Lights on | day 6 | the first dust storm (ends day 6 19:00) |
+| 4 Industry | day 7 | an aurora night (day 7 05:00) |
+| 5 Neighbours | day 8 | the third settler (day 8 07:00) |
+| 6 The signal | day 9 | the charge |
+
+Only the optional gear goals stay open. The "Build the Signal spire" goal ticks on day 8, three days after the
+spire stands, because chapter 6 opens only after chapter 5.
+
+### Unreachable resources, stalls, power
+
+- Every deposit resource is reachable over land from the crash pod. Nothing stalled and no building ended up
+  without a power link.
+- Lowest power ratio was 0.27, on a night before the batteries and burner were up: machines slow down, nothing stops.
+- The spire build card stays locked until a first circuit has been made (its goal hint says so).
+- A smelter has two output slots. Leftover plates and wire fill both and the next recipe waits at "Output full"
+  until the player takes them.
+
+### Game bug: keyboard and gamepad cannot place the Signal spire (not fixed here)
+
+- **Repro:** unlock the spire (make a circuit) and hold 6 frames and 6 titanium bars. B, Base, Signal spire. Do not
+  touch the mouse. Facing any way on open ground the ghost says "Step out of the way" and use builds nothing.
+  The spire run logs `the ghost covers the colonist from 4 of 4 sides`. Co-op player 2 has no mouse, so can never
+  place it. Player 1 can with a mouse click; the bot places it that way.
+- **Cause:** `Player.target_cell` is at most one cell ahead (`REACH` 56 px < `World.TILE` 64 px), and
+  `Player.ghost_anchor` centres the 3x3 footprint on it, so the footprint always covers the colonist.
+  By the same geometry a 2x2 building is blocked when facing left or up.
+- **Suggested fix:** when the cursor is not mouse-aimed, have `ghost_anchor` shift the footprint along `facing`
+  so that its near edge, not its middle, is on `target_cell`.
+
+The ten-minute run fails one budget on `main` as of 2026-12-19, without the spire mode: the bonfire card is
+affordable 556 s after it shows up (budget 420 s), because the bot never gathers wood. The first two minutes,
+which the main test runner plays, do not check card budgets.

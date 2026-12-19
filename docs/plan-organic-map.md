@@ -1,6 +1,8 @@
 # Plan: organic map (natural deposit placement + varied ground)
 
-Written 2026-12-11 after owner feedback ("still looks uncanny / RPG Maker"). Status: **todo**. Do this before anything else.
+Status: done (PR #14 and follow-ups). Kept for the ground and placement rationale the README links to.
+
+Written 2026-12-11 after owner feedback ("still looks uncanny / RPG Maker").
 Two PRs, in order: **A** (placement, `feature/organic-placement`), then **B** (ground, `feature/organic-ground`).
 
 ## Diagnosis (from `screenshots/minerals/checkin-*.png` and the code)

@@ -28,4 +28,4 @@ At most 3 bullets, each with exact names and numbers and its own `check()`.
 
 ## Evidence
 
-`logic` (paste the new `ok` lines) | `UI` (one Before and After shot of the screen) | `visual` (Before and After, `seed=42 zooms=1.25,2.0 clean=both`, region: ...). See [COLLABORATION.md](COLLABORATION.md#pull-request-images).
+`logic` (paste the new `ok` lines) | `UI` (one Before and After shot of the affected HUD/screen only) | `visual` (focused Before and After of the affected asset or view, `seed=42`, one zoom, region: ...; name extra zooms or regions here only if the change needs them). See [COLLABORATION.md](https://github.com/qdderuiter/planet-colony-survivor/blob/main/COLLABORATION.md#pull-request-images).

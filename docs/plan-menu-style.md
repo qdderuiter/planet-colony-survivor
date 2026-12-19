@@ -1,5 +1,7 @@
 # Plan: a new menu style ("Sunrise orbit")
 
+Status: done (PR #72).
+
 Written by Opus on 2026-12-12. Quinten: "The style of the menu looks very bland and generic. Needs to be more unique and eye catching. Make it 50% different." Implemented by Sonnet in one PR. Applies to every menu screen: main menu, settings, multiplayer panel, load list, pause menu, save/overwrite pages, character select (back button and header only).
 
 ## 1. What stays (the other 50%)

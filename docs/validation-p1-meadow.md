@@ -1,5 +1,7 @@
 # Validation of the integrated P1 meadow (issue #119)
 
+Status: done (issue #119). A record of that validation.
+
 Main at 76465aa (all P1 visual stories, build menu, weather, cloud shade, trails and stones, x-ray outline).
 Baseline for cost: d188f23 (before any P1 story). All renders 1600x900, Forward+ through lavapipe (software
 Vulkan, llvmpipe). **Frame times on lavapipe are only a relative comparison** between runs on the same machine;

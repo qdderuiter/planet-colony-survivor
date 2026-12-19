@@ -15,7 +15,7 @@ on:
         type: string
 
 concurrency:
-  group: blender-export-${{ github.event.pull_request.number || github.ref }}
+  group: blender-export-${{ github.event.pull_request.number || format('{0}-{1}', github.ref, inputs.asset || 'pr') }}
   cancel-in-progress: true
 
 permissions:
@@ -26,12 +26,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.11"
-          cache: "pip"
+
+      - name: Cache pip wheel downloads (bpy, pillow, numpy)
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/pip
+          # Speeds up repeated downloads; versions are unpinned so bump key to reset.
+          key: pip-bpy-pillow-numpy-py311-v1
 
       - name: Install headless bpy dependencies
         run: |
@@ -41,15 +47,16 @@ jobs:
           pip install --quiet bpy pillow numpy
 
       - name: Run headless glTF export
+        env:
+          ASSET: ${{ inputs.asset || 'buildings' }}
         run: |
-          ASSET="${{ inputs.asset || 'buildings' }}"
           echo "Exporting asset group: $ASSET"
           python tools/blender/export_glb.py --asset "$ASSET"
           echo "--- Exported model sizes ---"
           find assets/models -name "*.glb" -printf "%s\t%p\n" | sort -k2
 
       - name: Upload exported models
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v7
         with:
           name: blender-glb-${{ github.run_id }}
           path: assets/models/**/*.glb

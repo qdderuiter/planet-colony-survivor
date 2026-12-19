@@ -1,0 +1,79 @@
+name: Setup Godot 4.8 Linux
+description: Downloads/caches the headless Godot Linux binary, caches .godot/imported, and runs --import.
+
+inputs:
+  tag:
+    description: "Godot release tag on godotengine/godot"
+    required: false
+    default: "4.8-stable"
+  zip:
+    description: "Linux zip asset filename"
+    required: false
+    default: "Godot_v4.8-stable_linux.x86_64.zip"
+  bin-name:
+    description: "Extracted Godot binary filename"
+    required: false
+    default: "Godot_v4.8-stable_linux.x86_64"
+  sha256:
+    description: "Expected SHA-256 hex digest for the downloaded zip (pass empty string to skip)"
+    required: false
+    default: "df6cc1aa1dab73ae61bfe9607a4cbcd8e9d8312f1c2792bc7234c2c3bb3b8893"
+
+outputs:
+  godot-bin:
+    description: "Absolute path to the Godot executable"
+    value: ${{ steps.set-path.outputs.godot-bin }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Cache Godot Linux binary
+      id: godot-cache
+      uses: actions/cache@v6
+      with:
+        path: ${{ runner.temp }}/godot-${{ inputs.tag }}
+        key: godot-${{ inputs.tag }}-${{ inputs.bin-name }}-linux-x86_64
+
+    - name: Download Godot Linux binary
+      if: steps.godot-cache.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        GODOT_TAG: ${{ inputs.tag }}
+        GODOT_ZIP: ${{ inputs.zip }}
+        GODOT_BIN_NAME: ${{ inputs.bin-name }}
+        GODOT_SHA256: ${{ inputs.sha256 }}
+      run: |
+        GODOT_DIR="$RUNNER_TEMP/godot-${GODOT_TAG}"
+        mkdir -p "$GODOT_DIR"
+        curl -fsSL -o "$GODOT_DIR/$GODOT_ZIP" \
+          "https://github.com/godotengine/godot/releases/download/${GODOT_TAG}/${GODOT_ZIP}"
+        if [ -n "$GODOT_SHA256" ]; then
+          echo "$GODOT_SHA256  $GODOT_DIR/$GODOT_ZIP" | sha256sum -c -
+        fi
+        unzip -q -o "$GODOT_DIR/$GODOT_ZIP" -d "$GODOT_DIR"
+        rm -f "$GODOT_DIR/$GODOT_ZIP"
+        chmod +x "$GODOT_DIR/$GODOT_BIN_NAME"
+
+    - name: Cache Godot imported assets
+      uses: actions/cache@v6
+      with:
+        path: .godot/imported
+        key: godot-${{ inputs.tag }}-imported-${{ hashFiles('assets/**/*', 'scenes/**/*', 'project.godot') }}
+        restore-keys: |
+          godot-${{ inputs.tag }}-imported-
+
+    - name: Export Godot binary path
+      id: set-path
+      shell: bash
+      env:
+        GODOT_TAG: ${{ inputs.tag }}
+        GODOT_BIN_NAME: ${{ inputs.bin-name }}
+      run: |
+        echo "godot-bin=$RUNNER_TEMP/godot-${GODOT_TAG}/${GODOT_BIN_NAME}" >> "$GITHUB_OUTPUT"
+
+    - name: Godot headless import
+      shell: bash
+      env:
+        GODOT_BIN: ${{ steps.set-path.outputs.godot-bin }}
+      run: |
+        "$GODOT_BIN" --headless --path . --import --quit

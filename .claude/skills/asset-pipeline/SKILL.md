@@ -1,58 +1,62 @@
 ---
 name: asset-pipeline
-description: Render game sprites in Blender via the Blender MCP, pack them into sheets, import into Godot and check screenshots. Use when adding or re-rendering colonist, resource, tree or building art, or changing sheet layout.
+description: Build or change 3D game assets (deposits, trees, meadow kit, buildings, drone, colonist) with the committed Blender generators, export them to .glb, import them into Godot and verify them with tests, contact sheets and focused captures. Use when adding or reworking an asset, its LOD, its import settings, or the legacy sprite sheets.
 ---
 
 # Asset pipeline
 
-Flow: Blender script (in repo) -> frames on the owner's PC -> pack into sheets -> `assets/**.png` + `.import` -> update constants -> tests -> screenshots -> review.
+Flow: generator script in `tools/blender/` → `export_glb.py` → `assets/models/**.glb` + `.import` → Godot import → tests → contact sheet / focused capture → PR evidence.
 
-Always read the current numbers (cell sizes, scales, anchors, column order) from the scripts and constants below. They change when art is reworked (see `docs/plan-realistic-minerals.md`), so never trust numbers copied into docs.
+Read current numbers (dimensions, triangle budgets, palette, names) from the generators and docs below, never from copies in tickets or old plans. Follow the [model contract](../../../COLLABORATION.md#model-contract) and the [art direction](../../../docs/art-direction/README.md) (house style anchor, `bpy` modeling rules, per-type quick rules). A ticket labelled `needs:mockup` starts only after the owner-approved views and `spec.md` are in `docs/art-direction/mockups/<issue>/` (older tickets: `<issue>.png`). Then run loops A and B of the [mockup flow](../../../docs/art-direction/mockup-flow.md) before opening the PR.
 
 ## Where the truth lives
-- Render scripts (usage in each docstring): `tools/blender/colonist_sprites.py`, `tools/blender/resource_sprites.py`. All sprites share one camera (pitch, pixels-per-metre) and light rig defined there; new art reuses them so scale matches.
-- Packers: `tools/blender/pack_resources.py` (Pillow + numpy, runs in the container) and `tools/blender/pack_sheets.py` (runs inside Blender, colonist sheets + recolor masks).
-- Game side that must agree with the packers: `Items` sheet order and `VARIANTS`; `World` cell/anchor/scale constants; `ColonistSprite` constants; `resource_sprite.gdshader` cell values; icon regions in `hud.gd`; size checks in `tests/test_runner.gd`. A layout change touches all of them in one PR; grep for the old numbers.
 
-## 1. Render in Blender via MCP
-- Blender runs on the owner's PC with the Blender Lab MCP extension. Blender is not on PATH, so the `_for_cli` tools fail; use `execute_blender_code`. The owner starts the add-on himself (the UI can't be clicked remotely); ask him if the MCP is unreachable.
-- Put the script in the art folder on the PC (`Desktop\Projects\planet-colony-survivor-art`) with `device_commit_files`. Wait ~10 s after writing to `/mnt/project-files` first (the mount lags). Then `g = {}; exec(open(r"...").read(), g)`, and stash `g` in `builtins` so later calls reuse it.
-- An MCP call times out around 140 s: one heavy render per call (a deposit takes seconds, a tree or colonist direction about a minute). Never loop all variants in one call.
-- Keep render threads at about half the CPU (scripts already do this).
-- Write colours in sRGB and convert with `_lin()`; never paste sRGB straight into Blender inputs.
-- Iterate with the script's preview render at low samples, look at it (`get_screenshot_of_area_as_image` or the PNG), and only then render finals.
-- Everything is made by a committed script, not by hand-editing in Blender.
+- Generators: `building_models.py` (buildings and drone), `minerals.py` (faceted deposits), `foliage.py` / `meadow_palms.py` (trees and palms), `meadow_stones.py`, `colonist_model.py` / `colonist_motion.py` (colonist and its `idle`, `walk`, `mine` clips), `model_lods.py`.
+- Exporter: `tools/blender/export_glb.py`. Its docstring lists the asset names and groups (`minerals`, `deposits`, `trees`, `buildings`, `colonist`, `meadow`, `lods`, `all`).
+- Game side: `Items.model_path()`, `Buildings.DEFS[id].model`, `Buildings.DRONE_MODEL`, `Characters.MODEL`; load with `ModelLoader.instance(path)`. Runtime hooks rely on the names `anim_*` (rotated by the game), `lamp_*` (get an OmniLight3D), `emit_*` (glowing materials), `pick_*` and `tint_suit__*` / `tint_visor__*` / `tint_accent__*` (colonist recolour).
+- Scale: one cell is 1.47 m (`scripts/world/space.gd`). Blender is Z up, front -Y; the glb is Y up, front +Z.
 
-## 2. Pack
-- Stage frames from the PC with `device_stage_files` (max 50 per call) and run the packer, e.g. `python tools/blender/pack_resources.py <frames> assets/resources` (`pip install pillow numpy` if needed). Colonist sheets are packed in Blender, then staged.
-- Check: sheet size = columns x cell width by rows x cell height, straight alpha, no grey shadow veil box (see `clean_shadow`), same ground anchor in every cell.
+## 1. Model in the generator
+
+- Every change lives in a committed generator, never in a hand-edited `.blend` or `.glb`. Fix colour in the generator (or `DEPOSIT_TUNE` for baked deposits), not in Godot.
+- Write colours in sRGB and convert them with the generator's `_lin()` helper; never paste sRGB straight into Blender inputs.
+- Use the 60/30/10 palette constants in `building_models.py` and keep readable features `>= 0.04 m`.
+
+## 2. Export
+
+- **CI first:** push the branch. `blender-export.yml` runs on any `tools/blender/**` change (and on `workflow_dispatch` with an `asset` input) and uploads the `.glb` files as artifacts. Download them and commit the ones you changed.
+- **Locally**, only when you must iterate fast, and always through the compute wrapper (`fast` lane):
+  `powershell -NoProfile -File tools/local-compute.ps1 -Label "#N export" -Exe blender -ArgList "-b -P tools/blender/export_glb.py -- --asset <name>"`
+- Baked vegetation takes about 3 minutes per asset (Cycles bakes colour and normal into one atlas, then decimates). Minerals are flat-faceted vertex colours and export in seconds; keep their `.glb.import` so Godot runs `import_mineral.gd`.
+- Rebuild LODs from the current near models with `--asset lods` (palms: `meadow_palms.py -- --lod-only`). Every tree has a `_lod` model.
 
 ## 3. Import into Godot
-- Replace the PNG and keep its `.png.import` so the uid and settings (mipmaps, lossless) stay. For a new sheet run `godot --headless --path . --import` and commit the new `.import` file.
-- Update the constants listed above and the test checks, then run the headless tests (command in CLAUDE.md).
 
-## 4. Screenshot check
-- Take a "before" shot from main first. Then use the xvfb command in CLAUDE.md at `seed=42`, `zoom=1.25` and `2.0`, with `region=` for each region the art appears in, `elapsed=` for dusk, `mine=`/`walk=` for colonist art, `demo=1` for buildings.
-- Read every image yourself. Put before/after in the PR.
+- Replace the `.glb` and keep its `.import` file so the uid and import settings stay. New files need `godot --headless --path . --import` (wrapper: `-ImportFirst`, or the `fast` lane) and the new `.import` committed with them.
+- A fresh import must not change other `.import` files. If it does, don't commit that churn in an asset PR.
 
-## 3D models (phase B of the 3D port)
-- `tools/blender/export_glb.py` exports glTF to `assets/models/` headless in the container (`pip install bpy pillow numpy` in a venv; no Blender install, no MCP, no PC). One asset takes about 3 minutes (Cycles bake), so run long batches with `nohup` in the background.
-- Fix the look in the generator (`resource_sprites.py`, `colonist_sprites.py`, `building_models.py`) or in `DEPOSIT_TUNE` (post-bake colour: saturation cap, gain, highlight cap), never by hand in Blender.
-- Check with `tests/model_sheet.tscn` (see README, 3D models), Read the image, run `godot --headless --path . --import` first so new glb files get `.import` files, and commit those.
-- Sprite-only things are not exported (`res_*` objects: ground, soil mound, grass). Front of a model is +Z; colonist slots are `tint_*` materials.
+## 4. Verify
+
+- Tests: push and read CI. Changes under `assets/` or `tools/blender/` also run `tests (art)` (models load with their named nodes, LOD checks). Your new `ok` lines must be in the log.
+- Contact sheet: `tests/model_sheet.tscn -- out=tmp_sheet.png group=deposits|trees|buildings|colonist` (needs a rendered window: local wrapper or `godot-screenshots.yml`).
+- Cost: compare `tests/perf_report.tscn -- seed=42` (meadow assets: add `meadow=1 frames=90`, and `far=1` for LODs) against an equivalent asset, and put triangles, materials and draw calls in the PR.
+- Evidence: a focused Before and After close-up of the asset at `seed=42`, one zoom, one region where it appears ([PR images](../../../COLLABORATION.md#pull-request-images)). Read every image you describe. Check grounding, scale against the colonist, shadows, missing textures, and silhouette at gameplay zoom.
+
+## Legacy sprite sheets
+
+The hidden 2D `Logic` layer still reads sprite sheets made by `colonist_sprites.py`, `resource_sprites.py` and the packers (`pack_resources.py`, `pack_sheets.py`). If you change a sheet's layout, update `Items` sheet order and `VARIANTS`, the `World` cell/anchor/scale constants, `ColonistSprite`, `resource_sprite.gdshader`, the icon regions in `hud.gd`, and the sheet-size tests in one PR. Keep each `.png.import` so its uid stays.
 
 ## Acceptance checklist
-- [ ] Rendered by a committed script with the shared camera and lights; scale matches colonist and trees.
-- [ ] Colours via `_lin()`, fitting the warm sun and green/teal terrain.
-- [ ] Packer checks pass; sheet size matches the constants; every consumer updated.
-- [ ] `.png` + `.import` committed, uid unchanged for replaced sheets; no raw frames in git.
-- [ ] Tests pass.
-- [ ] Screenshots reviewed: no square shadow boxes or cut-out edges, no pure black/blown-out areas, bases sit on the ground, each sprite readable at 1x, crisp at 2x.
-- [ ] For big art changes, show the owner a midpoint shot before the full batch.
+
+- [ ] Made by a committed generator; palette, scale and names follow the model contract.
+- [ ] `.glb` and `.import` committed (uid unchanged for replaced files); no raw frames, `tmp_*` captures or `__pycache__/`.
+- [ ] CI green including `tests (art)`, with the new `ok` lines in the log.
+- [ ] Cost table in the PR, compared against an equivalent asset.
+- [ ] Focused Before and After reviewed: grounded, right scale, clean shadows, readable at gameplay zoom.
 
 ## Troubleshooting
-- Timeout: split into one item per call; globals in `builtins` survive.
-- Dark box around a sprite: shadow veil; check `clean_shadow` thresholds.
-- Washed-out or oversaturated colour: missing `_lin()` or exposure.
-- Sprite floats or sinks: script anchor, `World` anchor/ground-drop constants and the shader's ground value disagree.
-- `device_commit_files` stale or refused: wait ~10 s and use `expectedMtimeMs`.
+
+- Sinks, floats or faces the wrong way: check the pivot (footprint centre, ground at 0) and the front axis (+Z in the glb).
+- Washed-out or oversaturated colour: a colour skipped `_lin()`, or the bake exposure changed.
+- Leaves render opaque or black: load through `ModelLoader.instance()`, which fixes leaf alpha.
+- Export job hits the 30-minute step limit: export one asset or group per job.

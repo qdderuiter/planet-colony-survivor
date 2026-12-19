@@ -1,6 +1,8 @@
 # Plan: realistic, map-matching rocks and minerals
 
-Written 2026-12-10 after Quinten's review of PR 10 (grounded resources). Status: **todo, not started.**
+Status: superseded. This was the sprite-era rework; deposits are now 3D models (#281, [art direction](art-direction/README.md)).
+
+Written 2026-12-10 after Quinten's review of PR 10 (grounded resources).
 
 ## Feedback this plan answers
 - Water and trees are great. Keep them as the quality bar.

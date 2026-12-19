@@ -1,0 +1,24 @@
+name: Release (MVP+ manual)
+
+# Disabled for automatic runs until a playable MVP is ready (owner decision, 2026-12-19).
+# Run manually via workflow_dispatch when ready to cut a SemVer tag and GitHub Release.
+on:
+  workflow_dispatch:
+
+concurrency:
+  group: release-please
+  cancel-in-progress: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  release-please:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: googleapis/release-please-action@v5
+        id: release
+        with:
+          config-file: release-please-config.json
+          manifest-file: .release-please-manifest.json

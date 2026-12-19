@@ -138,47 +138,70 @@ def _plinth(k, w, d, h=0.08):
 	return k.box("plinth", (w, d, h), (0, 0, h / 2), k.finish("plinth", CHARCOAL), bevel=0.02)
 
 
+def _batch(k, anchor, *details):
+	"""Keep the original node and pivot, baking each bevel before joining the static details."""
+	bpy.ops.object.select_all(action="DESELECT")
+	for part in (anchor, *details):
+		part.select_set(True)
+		bpy.context.view_layer.objects.active = part
+		for modifier in list(part.modifiers):
+			bpy.ops.object.modifier_apply(modifier=modifier.name)
+	for part in details:
+		k.objs.remove(part)
+	bpy.context.view_layer.objects.active = anchor
+	bpy.ops.object.join()
+
+
 def _crate(k):
-	body = k.finish("crate_panel", IVORY)
-	strap = k.finish("crate_strap", ORANGE)
+	body = k.finish("crate_panel", ORANGE)
+	strap = k.finish("crate_strap", CHARCOAL)
 	trim = k.finish("crate_trim", CHARCOAL)
-	k.box("body", (1.04, 1.04, 0.74), (0, 0, 0.47), body, bevel=0.03)
-	k.box("lid", (1.1, 1.1, 0.07), (0, 0, 0.88), k.finish("crate_lid", IVORY), bevel=0.025)
+	k.box("body", (1.07, 1.07, 0.53), (0, 0, 0.37), body, bevel=0.055)
+	k.box("lid", (1.1, 1.1, 0.31), (0, 0, 0.76), k.finish("crate_lid", IVORY), bevel=0.06)
 	for sx in (-1, 1):
 		for sy in (-1, 1):
-			k.box("post", (0.09, 0.09, 0.8), (sx * 0.49, sy * 0.49, 0.47), trim, bevel=0.015)
+			k.box("post", (0.18, 0.18, 0.15), (sx * 0.45, sy * 0.45, 0.105), trim)
 	for x in (-0.31, 0.31):
-		k.box("lid_strap", (0.135, 1.08, 0.022), (x, 0, 0.92), strap, bevel=0.005)
-		for y in (-0.529, 0.529):
-			k.box("side_strap", (0.135, 0.027, 0.72), (x, y, 0.48), strap, bevel=0.006)
-	k.box("label", (0.34, 0.02, 0.2), (0, -0.54, 0.5), k.finish("crate_label", ORANGE), bevel=0.0)
-	k.box("handle", (0.3, 0.05, 0.05), (0, -0.55, 0.7), trim, bevel=0.01)
-	for x in (-0.43, 0.43):
-		k.box("skid", (0.25, 1.13, 0.14), (x, 0, 0.07), trim, bevel=0.018)
+		k.box("lid_strap", (0.115, 1.14, 0.055), (x, 0, 0.92), strap, bevel=0.012)
+		for y in (-0.55, 0.55):
+			k.box("side_strap", (0.115, 0.05, 0.82), (x, y, 0.51), strap, bevel=0.012)
+	k.box("label", (0.37, 0.054, 0.19), (0, -0.55, 0.39), trim)
+	k.box("handle", (0.25, 0.05, 0.065), (0, -0.59, 0.39), k.finish("crate_label", ORANGE), bevel=0.01)
+	for x in (-0.28, 0.28):
+		k.box("skid", (0.56, 1.13, 0.14), (x, 0, 0.07), trim, bevel=0.018)
 
 
 def _smelter(k):
-	body = k.finish("smelter_shell", IVORY)  # same ivory as the drill head
+	body = k.finish("smelter_shell", IVORY)
 	band = k.finish("smelter_band", ORANGE)
 	graphite = k.finish("smelter_graphite", CHARCOAL)
 	dark = k.finish("smelter_dark", CHARCOAL)
 	glow = k.mat("emit_furnace", (1.0, 0.45, 0.12), 0.4, emit=3.0)
-	for x in (-0.37, 0.37):
-		k.box("skid", (0.26, 1.04, 0.12), (x, 0, 0.06), graphite, bevel=0.02)
-	k.cyl("furnace", 0.5, 0.95, (0, 0.05, 0.58), body)
-	k.cyl("furnace_cap", 0.46, 0.1, (0, 0.05, 1.1), dark, bevel=0.03)
-	k.torus("furnace_band", 0.51, 0.025, (0, 0.05, 0.4), band)
-	k.torus("furnace_band2", 0.51, 0.025, (0, 0.05, 0.8), band)
-	k.box("mouth_frame", (0.5, 0.12, 0.42), (0, -0.46, 0.5), graphite, bevel=0.03)
-	k.box("mouth_glow", (0.36, 0.06, 0.26), (0, -0.53, 0.5), glow, bevel=0.0)
+	k.box("skid", (0.86, 1.04, 0.14), (-0.27, 0, 0.07), graphite)
+	k.box("skid", (0.54, 1.04, 0.14), (0.43, 0, 0.07), graphite)
+	k.box("furnace", (0.81, 0.96, 0.79), (-0.27, 0, 0.51), body, bevel=0.045)
+	k.box("furnace_cap", (0.84, 0.99, 0.15), (-0.27, 0, 0.93), band, bevel=0.03)
+	vents = [k.box("vent", (0.035, 0.27, 0.02), (x, 0, 1.01), graphite, bevel=0)
+		for x in (-0.47, -0.39, -0.31, -0.23, -0.15)]
+	_batch(k, k.box("mouth_frame", (0.72, 0.13, 0.53), (-0.27, -0.49, 0.55), graphite, bevel=0.035), *vents)
+	k.box("mouth_glow", (0.59, 0.06, 0.36), (-0.27, -0.54, 0.55), glow, bevel=0.01)
+	bars = [k.box("mouth_bar", (0.045, 0.055, 0.39), (x, -0.58, 0.55), dark, bevel=0.005)
+		for x in (-0.45, -0.33, -0.21, -0.09)]
+	# Retain the two original grille nodes, each carrying a pair of bars.
+	_batch(k, bars[0], bars[2])
+	_batch(k, bars[1], bars[3])
 	k.empty("lamp_furnace", (0, -0.7, 0.55))
-	k.cyl("chimney", 0.13, 0.75, (0.22, 0.32, 1.35), dark, seg=20)
-	k.cyl("chimney_shroud", 0.168, 0.23, (0.22, 0.32, 1.24), body, seg=20, r2=0.145)
-	k.cyl("chimney_lip", 0.17, 0.06, (0.22, 0.32, 1.72), body, seg=20, bevel=0.01)
-	for x in (-0.10, 0.10):
-		k.box("mouth_bar", (0.035, 0.055, 0.28), (x, -0.567, 0.5), dark, bevel=0.005)
-	k.box("hopper", (0.36, 0.3, 0.22), (-0.3, 0.38, 1.0), k.finish("smelter_hopper", ORANGE), rot=(0.25, 0, 0))
-	k.cyl("pipe", 0.05, 0.5, (-0.46, 0.0, 0.3), k.finish("pipe", BRUSHED), rot=(0, math.pi / 2, 0), seg=14)
+	k.box("hopper", (0.51, 0.9, 0.44), (0.42, 0, 0.34), body, bevel=0.04)
+	k.box("furnace_band", (0.52, 0.92, 0.12), (0.42, 0, 0.59), graphite)
+	fins = [k.box("fin", (0.045, 0.08, 0.24), (x, -0.46, 0.34), band, bevel=0.008)
+		for x in (0.3, 0.38, 0.46, 0.54)]
+	_batch(k, k.cyl("furnace_band2", 0.2, 0.17, (0.42, 0.07, 0.89), band), *fins)
+	k.cyl("chimney_shroud", 0.25, 0.2, (0.42, 0.07, 0.73), body, r2=0.23)
+	k.cyl("chimney", 0.16, 0.44, (0.42, 0.07, 1.08), dark)
+	_batch(k, k.cyl("chimney_lip", 0.21, 0.09, (0.42, 0.07, 1.29), graphite),
+		k.cyl("plug", 0.15, 0.05, (0.42, 0.07, 1.35), graphite))
+	pipe = [(0.01, 0.07, 0.98), (0.01, 0.07, 1.07), (0.07, 0.07, 1.13), (0.3, 0.07, 1.13)]
+	_batch(k, *[k.beam("pipe", a, b, 0.05, dark) for a, b in zip(pipe, pipe[1:])])
 
 
 def _drill(k):
@@ -229,39 +252,54 @@ def _solar(k):
 	cell = k.mat("solar_cell", (0.023, 0.093, 0.34), 0.52, 0.06, linear=True)  # deep cobalt
 	frame = k.mat("solar_frame", (0.87, 0.82, 0.67), 0.8, 0.0, linear=True)  # matte ivory, the dividers too
 	dark = k.finish("solar_post", CHARCOAL)
-	k.box("pedestal_foot", (0.74, 0.63, 0.08), (0, 0.08, 0.04), dark, bevel=0.02)
-	k.box("post", (0.12, 0.12, 0.55), (0, 0.1, 0.35), dark, bevel=0.015)
-	tracker = k.empty("anim_panel", (0, 0.1, 0.65))  # tilts toward the sun
-	tracker.rotation_euler = (-0.5, 0, 0)
-	k.box("panel", (1.21, 0.78, 0.05), (0, 0, 0.0), frame, bevel=0.015, parent=tracker)
-	k.box("cells", (1.15, 0.72, 0.012), (0, 0, 0.03), cell, bevel=0.0, parent=tracker)
-	# Dividers must cover a whole pixel at gameplay zoom (1.25x) or they drop out while the camera moves; the tilt
-	# foreshortens the horizontal ones to about a third, so those are wider.
+	ivory = k.finish("solar_box", IVORY)
+	k.box("pedestal_foot", (1.36, 1.06, 0.12), (0, 0, 0.06), dark)
+	posts = [k.box("post", (0.12, 0.3, 0.57), (x, 0.1, 0.39), ivory, bevel=0) for x in (-0.58, 0.58)]
+	_batch(k, *posts)
+	hubs = [k.cyl("hub", 0.13, 0.07, (x, 0.1, 0.65), dark, rot=(0, math.pi / 2, 0), seg=12, bevel=0)
+		for x in (-0.65, 0.65)]
+	_batch(k, k.box("inverter", (1.08, 0.72, 0.22), (0, -0.05, 0.22), ivory), *hubs,
+		k.box("socket", (0.42, 0.05, 0.13), (0, -0.42, 0.23), dark, bevel=0),
+		k.box("indicator", (0.3, 0.02, 0.06), (0, -0.45, 0.23), k.finish("indicator", CYAN), bevel=0))
+	tracker = k.empty("anim_panel", (0, 0.1, 0.65))
+	# Face the array toward the front of the colony while retaining the tracker pitch.
+	tracker.rotation_euler = (-0.5, 0, math.pi)
+	k.box("panel", (1.21, 0.98, 0.105), (0, 0, 0), frame, bevel=0.02, parent=tracker)
+	field_width, field_depth = 1.13, 0.9
+	k.box("cells", (field_width, field_depth, 0.012), (0, 0, 0.055), cell, bevel=0, parent=tracker)
 	for x in (-0.31, 0.31):
-		k.box("back_bracket", (0.065, 0.55, 0.08), (x, 0, -0.045), dark, bevel=0.01, parent=tracker)
-	column = 1.15 / 6  # six equal columns across the cells
-	for i in range(-2, 3):  # five dividers centred between them, none on the outer border
-		k.box("gridv", (0.02, 0.72, 0.014), (i * column, 0, 0.034), frame, bevel=0.0, parent=tracker)
-	for j in (-1, 0, 1):  # the three between the four rows
-		k.box("gridh", (1.15, 0.045, 0.014), (0, j * 0.18, 0.034), frame, bevel=0.0, parent=tracker)
-	k.box("inverter", (0.26, 0.2, 0.22), (0.46, 0.3, 0.17), k.finish("solar_box", IVORY), bevel=0.02)
+		bracket = k.box("back_bracket", (0.065, 0.72, 0.08), (x, 0, -0.07), dark, bevel=0, parent=tracker)
+		bolts = [k.cyl("bolt", 0.028, 0.018, (math.copysign(0.57, x), y, 0.058), dark,
+			seg=6, bevel=0, parent=tracker) for y in (-0.46, 0.46)]
+		_batch(k, bracket, *bolts)
+	columns, rows = 6, 4
+	for i in range(1, columns):
+		x = field_width * (i / columns - 0.5)
+		k.box("gridv", (0.016, field_depth, 0.014), (x, 0, 0.06), frame, bevel=0, parent=tracker)
+	for j in range(1, rows):
+		y = field_depth * (j / rows - 0.5)
+		k.box("gridh", (field_width, 0.016, 0.014), (0, y, 0.06), frame, bevel=0, parent=tracker)
 
 
 def _battery(k):
-	enamel = k.finish("battery_glass", ORANGE)
+	enamel = k.mat("battery_glass", (0.98, 0.62, 0.08))
 	glow = k.finish("emit_battery", CYAN)
 	dark = k.finish("battery_dark", CHARCOAL)
+	ivory = k.finish("battery_meter", IVORY)
 	_plinth(k, 1.25, 1.1, 0.08)
-	k.box("rack", (1.1, 0.85, 0.14), (0, 0, 0.15), dark, bevel=0.03)
-	for i, x in enumerate((-0.36, 0.0, 0.36)):
-		k.box("strip_bezel%d" % i, (0.102, 0.035, 0.51), (x, -0.18, 0.65), dark, bevel=0.01)
-		k.box("cell_core%d" % i, (0.05, 0.012, 0.42), (x, -0.202, 0.65), glow, bevel=0.0)
-		k.cyl("cell_glass%d" % i, 0.18, 0.84, (x, 0.0, 0.65), enamel, seg=24, bevel=0.02)
-		k.cyl("cell_cap%d" % i, 0.19, 0.07, (x, 0.0, 1.1), dark, seg=24, bevel=0.01)
-		k.cyl("cell_foot%d" % i, 0.19, 0.07, (x, 0.0, 0.25), dark, seg=24, bevel=0.01)
-	k.box("bus", (1.0, 0.08, 0.08), (0, 0.0, 1.17), k.finish("bus", BRUSHED), bevel=0.01)
-	k.box("meter", (0.36, 0.05, 0.16), (0, -0.46, 0.3), k.finish("battery_meter", IVORY), bevel=0.01)
-	k.box("meter_led", (0.26, 0.02, 0.05), (0, -0.49, 0.3), k.finish("emit_led", CYAN), bevel=0.0)
+	rails = [k.box("rail", (0.09, 0.9, 0.44), (x, 0, 0.35), ivory, bevel=0.025) for x in (-0.54, 0.54)]
+	_batch(k, k.box("rack", (1.18, 0.98, 0.16), (0, 0, 0.16), ivory), *rails)
+	for i, x in enumerate((-0.33, 0.0, 0.33)):
+		k.box("cell_glass%d" % i, (0.305, 0.76, 0.74), (x, 0, 0.62), enamel, bevel=0.037)
+		k.box("cell_foot%d" % i, (0.31, 0.78, 0.1), (x, 0, 0.28), dark)
+		k.box("cell_cap%d" % i, (0.18, 0.05, 0.38), (x, -0.38, 0.51), dark)
+		k.box("strip_bezel%d" % i, (0.225, 0.65, 0.05), (x, 0, 0.99), dark)
+		segments = [k.box("cell_core%d" % i, (0.155, 0.15, 0.025), (x, y, 1.02), glow, bevel=0)
+			for y in (-0.2, 0, 0.2)]
+		_batch(k, *segments)
+	k.box("bus", (1.0, 0.08, 0.08), (0, 0.41, 0.45), k.finish("bus", BRUSHED), bevel=0.01)
+	k.box("meter", (0.46, 0.06, 0.13), (0, -0.49, 0.16), dark, bevel=0.01)
+	k.box("meter_led", (0.3, 0.02, 0.05), (0, -0.52, 0.16), k.finish("emit_led", CYAN), bevel=0)
 	k.empty("lamp_battery", (0, -0.55, 0.9))
 
 
@@ -372,37 +410,38 @@ def _silo(k):
 	blue = k.finish("emit_pad", CYAN)
 	k.cyl("plinth", 1.26, 0.1, (0, 0, 0.05), k.finish("plinth", CHARCOAL), seg=48, bevel=0.02)
 	k.cyl("body", 1.0, 2.4, (0, 0, 1.3), hull, seg=48, bevel=0.02)
-	for z in (0.45, 0.85, 1.65, 2.05):  # ribs
-		k.torus("rib", 1.0, 0.035, (0, 0, z), dark)
+	for z in (0.21, 0.7, 2.19, 2.49):
+		k.torus("rib", 1.015, 0.035, (0, 0, z), dark)
 	k.cyl("upper_band", 1.03, .15, (0, 0, 2.4), band, seg=48, bevel=.012)
-	k.cyl("band", 1.03, 0.3, (0, 0, 1.25), band, seg=48, bevel=0.01)
-	k.cyl("cap", 1.0, 0.5, (0, 0, 2.75), hull, seg=48, r2=0.5)
+	k.cyl("band", 1.03, 0.3, (0, 0, 0.5), band, seg=48, bevel=0.01)
+	k.cyl("cap", 1.0, 0.5, (0, 0, 2.75), hull, seg=48, r2=0.86)
 	k.cyl("cap_ring", 0.59, 0.06, (0, 0, 3.02), dark, seg=40, bevel=0.01)
 	k.cyl("pad", 0.46, 0.05, (0, 0, 3.07), dark, seg=40, bevel=0.01)
-	# Batch the roof fasteners into a single static mesh.
+	# Batch the roof fasteners and vertical stays into a single steel mesh.
 	bolts = []
 	for i in range(10):
 		a = math.tau * i / 10
-		bolts.append(k.cyl("roof_bolt", .041, .04, (.526*math.cos(a), .526*math.sin(a), 3.066),
+		bolts.append(k.cyl("roof_bolt", .055, .05, (.735*math.cos(a), .735*math.sin(a), 3.01),
 			steel, seg=6, bevel=0))
-	bpy.ops.object.select_all(action="DESELECT")
-	for bolt in bolts:
-		bolt.select_set(True)
-		k.objs.remove(bolt)
-	bpy.context.view_layer.objects.active = bolts[0]
-	bpy.ops.object.join()
-	k.objs.append(bolts[0])
+	stays = []
+	for i in range(10):
+		angle = math.tau * i / 10
+		stays.append(k.box("stay", (0.08, 0.065, 2.31), (1.035 * math.cos(angle), 1.035 * math.sin(angle), 1.35),
+			steel, rot=(0, 0, angle), bevel=0.008))
+	_batch(k, *bolts, *stays)
 	k.torus("pad_ring", 0.36, 0.02, (0, 0, 3.11), blue)
 	k.empty("lamp_pad", (0, 0, 3.3))
 	for sx in (-1, 1):  # ladder up the front
 		k.box("ladder_rail", (0.05, 0.05, 2.5), (sx * 0.2, -1.03, 1.3), steel, bevel=0.008)
 	for i in range(11):
 		k.box("ladder_rung", (0.4, 0.04, 0.04), (0, -1.03, 0.3 + i * 0.22), steel, bevel=0.0)
-	k.box("hatch_frame", (0.62, 0.1, 0.72), (0.62, -0.88, 0.58), dark, bevel=0.03)
-	k.box("hatch", (0.5, 0.06, 0.6), (0.62, -0.94, 0.58), k.finish("silo_hatch", CYAN[:3]), bevel=0.02)
-	k.cyl("hatch_wheel", 0.08, 0.04, (0.62, -0.99, 0.58), steel, rot=(math.pi / 2, 0, 0), seg=16)
-	k.box("fill_frame", (0.2, 0.08, 1.1), (-0.55, -0.9, 1.5), dark, rot=(0, 0, -0.5), bevel=0.02)
-	k.box("fill_window", (0.12, 0.05, 0.96), (-0.574, -0.944, 1.5), glow, rot=(0, 0, -0.5), bevel=0.0)
+	k.box("hatch_frame", (0.62, 0.1, 0.72), (0, 1.02, 0.58), dark, bevel=0.03)
+	k.box("hatch", (0.5, 0.06, 0.6), (0, 1.08, 0.58), k.finish("silo_hatch", CYAN[:3]), bevel=0.02)
+	k.cyl("hatch_wheel", 0.08, 0.04, (0, 1.13, 0.58), steel, rot=(math.pi / 2, 0, 0), seg=16)
+	k.box("fill_frame", (0.26, 0.1, 1.16), (-0.55, -0.9, 1.47), dark, rot=(0, 0, -0.5))
+	windows = [k.box("fill_window", (0.15, 0.05, 0.18), (-0.58, -0.96, z), glow, rot=(0, 0, -0.5), bevel=0)
+		for z in (1.095, 1.345, 1.595, 1.845)]
+	_batch(k, *windows)
 
 
 def _burner_gen(k):

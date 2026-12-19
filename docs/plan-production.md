@@ -1,5 +1,7 @@
 # Plan: production, build menu, zones, drones and settlers
 
+Status: done. Section 10's pacing targets are still checked by `tests/production_sim.gd`.
+
 Written by Opus (planner) on 2026-12-12 for Quinten's ask: "an interactive build menu on B, and buildings like a refinery, machines, a water pump, a house, a silo and an extractor; play should feel like a factory game, but tempered and our own." Implemented by Sonnet, one issue per branch, one merge-commit PR per milestone (or per issue when an issue is large). Tracking issue: #19.
 
 ## 1. Vision

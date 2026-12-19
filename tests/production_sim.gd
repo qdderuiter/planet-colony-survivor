@@ -100,18 +100,18 @@ func check_by_hand() -> void:
 static func spire_requirements() -> Dictionary:
 	var acc := {"seconds": {}, "raw": {}}
 	for item: String in SignalSpire.NEEDS:
-		_expand(item, float(SignalSpire.NEEDS[item]), acc)
+		expand(item, float(SignalSpire.NEEDS[item]), acc)
 	return acc
 
 
-static func _expand(item: String, qty: float, acc: Dictionary) -> void:
+static func expand(item: String, qty: float, acc: Dictionary) -> void:
 	for rid: String in Recipes.RECIPES:
 		var r: Dictionary = Recipes.RECIPES[rid]
 		if r.out.has(item):
 			var batches: float = qty / r.out[item]
 			acc.seconds[r.machine] = acc.seconds.get(r.machine, 0.0) + batches * r.time
 			for need: String in r["in"]:
-				_expand(need, batches * r["in"][need], acc)
+				expand(need, batches * r["in"][need], acc)
 			return
 	acc.raw[item] = acc.raw.get(item, 0.0) + qty
 

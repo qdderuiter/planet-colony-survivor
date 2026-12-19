@@ -1,5 +1,7 @@
 # Plan: F2 Colony log (goals and gentle onboarding)
 
+Status: done (issue #65).
+
 Written by Opus on 2026-12-12. Quinten picked "F1 3D look, then F2 colony log"; F1 is mostly covered by the visual-fidelity thread, so F2 goes first (see `docs/plan-next-features.md`). Implemented by Sonnet in one PR. Issue #65, tracker #71.
 
 ## 1. Player-facing

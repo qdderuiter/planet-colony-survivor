@@ -1,5 +1,7 @@
 # Plan: remove the oxygen mechanic
 
+Status: done (PR #90).
+
 Quinten (2026-12-12): remove O2 altogether, top priority. Players no longer have a tank, nothing drains,
 nobody passes out, and the oxygen generator building is gone. Old saves must still load.
 

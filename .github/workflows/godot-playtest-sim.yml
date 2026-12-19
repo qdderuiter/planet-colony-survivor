@@ -1,0 +1,65 @@
+name: Godot 4.8 playtest soak sim
+
+# Runs long multi-day headless playtest simulations (e.g. #394 Signal spire mode)
+# in free GitHub Actions CI so they never stall the owner's local compute queue.
+on:
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "playtest_sim mode (e.g. spire)"
+        required: false
+        default: "spire"
+        type: string
+      seed:
+        description: "World seed"
+        required: false
+        default: "42"
+        type: string
+      extra_args:
+        description: "Optional extra playtest_sim.gd args"
+        required: false
+        default: ""
+        type: string
+
+concurrency:
+  group: godot-soak-${{ github.ref }}-${{ inputs.mode }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  soak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v7
+
+      - id: godot
+        uses: ./.github/actions/setup-godot
+
+      - name: Run playtest simulation (mode=${{ inputs.mode }})
+        env:
+          GODOT_BIN: ${{ steps.godot.outputs.godot-bin }}
+          MODE: ${{ inputs.mode }}
+          SEED: ${{ inputs.seed }}
+          EXTRA_ARGS: ${{ inputs.extra_args }}
+        run: |
+          set -o pipefail
+          extra=()
+          if [ -n "$EXTRA_ARGS" ]; then
+            read -r -a extra <<< "$EXTRA_ARGS"
+          fi
+          "$GODOT_BIN" --headless --path . res://tests/playtest_sim.tscn --fixed-fps 60 -- \
+            "mode=${MODE}" "seed=${SEED}" "${extra[@]}" 2>&1 | tee "playtest-${MODE}.log"
+          rc=${PIPESTATUS[0]}
+          exit "$rc"
+
+      - name: Upload simulation log
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: godot-playtest-${{ inputs.mode }}-${{ github.run_id }}
+          path: playtest-${{ inputs.mode }}.log
+          if-no-files-found: ignore
+          retention-days: 14

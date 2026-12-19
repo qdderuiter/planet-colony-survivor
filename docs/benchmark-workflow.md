@@ -1,5 +1,7 @@
 # Workflow benchmark
 
+Status: active. How to measure workflow changes.
+
 Compares ticket throughput before and after the 2026-12-14 workflow change ([plan-workflow.md](plan-workflow.md)).
 
 ## How to measure

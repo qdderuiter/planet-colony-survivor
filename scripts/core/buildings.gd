@@ -2,9 +2,9 @@ extends Node
 ## Building definitions. Autoloaded as `Buildings`.
 ## Optional fields (read them through the helpers below, never index a missing key):
 ## category (menu group, "" = not in the menu), reveal (item id: the menu lists it once the colony has seen that item), size (Vector2i footprint in cells before rotation),
-## place ("land", "deposit", "water_edge" or "zone_vein"), machine (recipe group), unlock ({"item": id}),
+## place ("land", "deposit", "water_edge" or "zone_vein"), machine (recipe group), unlock ({"item": id} or {"items": [ids]}),
 ## rotatable (bool), zone_bonus ({"zone": id, "mult": float}), power (draw while running),
-## power_make (power added to the grid), unique (only one may stand),
+## power_make (power added to the grid), unique (only one may stand), max (how many may stand),
 ## power_link (cells to another pole or the pod, 0 = not a hub) and power_reach (cells to any other building),
 ## upgrade ({"to": id, "cost": {...}}: the building grows into `to` in place), beds and furniture_slots (homes),
 ## tier (short home name), tint and model_scale (stopgap look of a tier without its own model).
@@ -17,7 +17,7 @@ const MENU_ORDER: Array[String] = [
 	"drill", "shore_pump", "vein_extractor",
 	"smelter", "refinery", "fabricator", "grow_dome",
 	"solar", "wind_turbine", "burner_gen", "battery", "power_pole",
-	"crate", "silo", "drone_hub", "habitat", "bonfire", "signal_spire",
+	"crate", "silo", "drone_hub", "habitat", "bonfire", "beacon", "signal_spire",
 ]
 const DEFAULT_PLACE := "land"
 const POLE_LINK := 6  # cells between two poles (or a pole and the pod) that still join
@@ -261,6 +261,16 @@ const DEFS := {
 		"color": Color(1.0, 0.62, 0.22),
 		"info": "Settlers gather round it for a festival every 10th day at 18:00. Needs 3 settlers. Use during a festival to send them back to work.",
 	},
+	"beacon": {
+		"category": "base",
+		"name": "Waypoint beacon",
+		"cost": {"iron_plate": 6, "glass": 2, "copper_wire": 4},
+		"script": "res://scripts/buildings/beacon.gd",
+		"max": 8,
+		"unlock": {"items": ["power_cell", "focus_lens"]},
+		"color": Color(0.45, 0.90, 0.95),
+		"info": "Travel between up to 8 beacons for power cells. Arrival needs a power link. Q picks where.",
+	},
 	"signal_spire": {
 		"category": "base",
 		"name": "Signal spire",
@@ -463,8 +473,19 @@ func refund(id: String, inv: Inventory) -> int:
 
 ## Has the colony seen the item that unlocks this building? `seen` is World.seen_items.
 func is_unlocked(id: String, seen: Dictionary) -> bool:
+	return _unseen_unlocks(id, seen).is_empty()
+
+
+## The unlock items the colony has not seen yet.
+func _unseen_unlocks(id: String, seen: Dictionary) -> Array:
 	var u := unlock_of(id)
-	return u.is_empty() or seen.has(u.item)
+	var needed: Array = u.get("items", [u.item] if u.has("item") else [])
+	return needed.filter(func(item: String) -> bool: return not seen.has(item))
+
+
+## How many of this building may stand at once, 0 for no limit.
+func max_of(id: String) -> int:
+	return def(id).get("max", 0)
 
 
 ## Does the build menu list this building now? Unlocked, and its `reveal` item (if any) has been seen.
@@ -477,7 +498,8 @@ func is_listed(id: String, seen: Dictionary) -> bool:
 func unlock_hint(id: String, seen: Dictionary) -> String:
 	if is_unlocked(id, seen):
 		return ""
-	return "Make %s to unlock" % Items.item_name(unlock_of(id).item)
+	var names := _unseen_unlocks(id, seen).map(func(item: String) -> String: return Items.item_name(item))
+	return "Make %s to unlock" % " and ".join(PackedStringArray(names))
 
 
 ## Output multiplier of a building whose footprint covers `cells`: its `zone_bonus` applies when

@@ -1,0 +1,67 @@
+name: Review gate
+
+# Sets the `review-approved` commit status on a PR's head. It turns green when the PR has a comment
+# that starts with `APPROVED @ <sha>` and only merges from main came after <sha>, so
+# "Update branch" keeps an approval and any new author commit needs a fresh review. Bot PRs pass.
+# Every agent pushes as the owner, so GitHub's own approvals cannot gate merges; this comment can.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+  issue_comment:
+    types: [created, edited]
+
+concurrency:
+  group: review-gate-${{ github.event.pull_request.number || github.event.issue.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+  issues: read
+  statuses: write
+
+jobs:
+  gate:
+    if: github.event_name == 'pull_request' || (github.event.issue.pull_request && contains(github.event.comment.body, 'APPROVED @'))
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set review-approved status
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR: ${{ github.event.pull_request.number || github.event.issue.number }}
+        run: |
+          set -euo pipefail
+          head=$(gh pr view "$PR" --repo "$REPO" --json headRefOid -q .headRefOid)
+          base=$(gh pr view "$PR" --repo "$REPO" --json baseRefName -q .baseRefName)
+          is_bot=$(gh pr view "$PR" --repo "$REPO" --json author -q .author.is_bot)
+          state=pending
+          desc="Waiting for a comment: APPROVED @ <head sha>"
+          if [ "$is_bot" = "true" ]; then
+            state=success
+            desc="Bot PR, no review needed"
+          else
+            # Only people with push access count: the repo is public, so anyone can comment.
+            # Newest first, so the latest approval wins. Example line: "APPROVED @ 0fe5e22 logic evidence ok".
+            approved=$(gh api --paginate "repos/${REPO}/issues/${PR}/comments" \
+              --jq '.[] | select(.author_association == "OWNER" or .author_association == "MEMBER" or .author_association == "COLLABORATOR") | .body' \
+              | grep -oE '^APPROVED @ [0-9a-f]{7,40}' | awk '{print $3}' | tac || true)
+            for sha in $approved; do
+              compare=$(gh api "repos/${REPO}/compare/${sha}...${head}" 2>/dev/null) || continue
+              status=$(jq -r .status <<<"$compare")
+              # Commits after the approval that are neither merges nor already on the base branch
+              # (squash merges on main have one parent too) are new author work.
+              base_shas=$(gh api "repos/${REPO}/compare/${sha}...${base}" --jq '[.commits[].sha]') || continue
+              author_commits=$(jq --argjson onbase "$base_shas" \
+                '[.commits[] | select((.parents | length) < 2) | select(.sha as $s | $onbase | index($s) | not)] | length' <<<"$compare")
+              if [ "$status" = "identical" ] || { [ "$status" = "ahead" ] && [ "$author_commits" -eq 0 ]; }; then
+                state=success
+                desc="Approved at ${sha:0:7}"
+                break
+              fi
+            done
+          fi
+          echo "PR #${PR} head ${head:0:7}: ${state} (${desc})"
+          gh api "repos/${REPO}/statuses/${head}" -f state="$state" -f context=review-approved -f description="$desc" > /dev/null

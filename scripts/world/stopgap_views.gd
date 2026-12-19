@@ -68,6 +68,7 @@ const CLUMP_SCALE := Vector2(1.5, 1.9)  # clump size variation (the mesh is abou
 const HASH_X := 73856093  # large primes for the cell hash
 const HASH_Y := 19349663
 const HASH_MASK := 0xFFFFFF  # keeps the hash small and positive
+const ROCK_PALETTE_SHIFT := 16  # Fold the high byte into the low bits to vary nearby boulder colours.
 const PROP_CHUNK := 64  # cells per side of a batch: the deposit models and clumps of one chunk share MultiMeshes (few per model, so big batches cost little)
 
 var world: World
@@ -189,7 +190,10 @@ func batch_count() -> int:
 func _model_path_for(cell: Vector2i, type: String) -> String:
 	if Items.is_tree(type):
 		return ""
-	var path := Items.model_path(type, _cell_hash(cell) % Items.VARIANTS)
+	var variant_hash := _cell_hash(cell)
+	if type == "rock":
+		variant_hash ^= variant_hash >> ROCK_PALETTE_SHIFT
+	var path := Items.model_path(type, variant_hash % Items.VARIANTS)
 	return path if ResourceLoader.exists(path) else ""
 
 

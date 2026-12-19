@@ -1,5 +1,7 @@
 # Plan: port the game to 3D (orthographic Camera3D, 42 degrees from vertical)
 
+Status: done (issue #64). Kept as the reference for the 2D-logic / 3D-view split.
+
 Approved by Quinten after the spike (`spike3d/`, 2026-12-11). Written by Opus, implemented by Sonnet. One branch and one merge-commit PR per phase.
 
 ## Principles

@@ -221,79 +221,16 @@ def export_tree_cards(kind, outname, tris_trunk=2500, size=1024, seed=0):
 
 # ---------------------------------------------------------------- colonist
 
-SUIT = (0.80, 0.42, 0.16)   # exported grey-ish base; the game multiplies each slot by the preset colour
-MINE_FPS = 12
-
-
-def _keyframe(pivots, pelvis, frame):
-	for p in pivots:
-		p.keyframe_insert("rotation_euler", frame=frame)
-	pelvis.keyframe_insert("location", frame=frame)
-
-
 def export_colonist():
-	"""Colonist with rigid parts kept; idle, walk and mine keyed on the pivot empties (NLA tracks)."""
-	g = _load("colonist_sprites.py")
-	g["build"]()
-	S = g["S"]
-	scene = S["scene"]
-	if bpy.context.window:
-		bpy.context.window.scene = scene
-	for m in bpy.data.materials:  # name the recolour slots; the game tints them per preset
-		if not m.name.startswith("col_") or "mask" not in m.keys():
-			continue
-		mk = tuple(round(v) for v in m["mask"])
-		slot = {(1, 0, 0): "suit", (0, 1, 0): "visor", (0, 0, 1): "accent"}.get(mk)
-		b = m.node_tree.nodes.get("Principled BSDF")
-		for l in list(m.node_tree.links):  # drop the AO grime link, keep a flat colour
-			if b is not None and l.to_socket.name == "Base Color":
-				m.node_tree.links.remove(l)
-		if slot:
-			m.name = "tint_%s__%s" % (slot, m.name[4:])
-	g["show_pick"](True)  # the game hides the node named "pick_*" parts unless mining
-	root = S["root"]
-	pivots = [S["pelvis"], S["torso"], S["head"], S["wrist"]]
-	for k in ("hips", "knees", "shoulders", "elbows"):
-		pivots += list(S[k])
-	g["set_direction"](0)
-	root.rotation_euler = (0, 0, 0)
-	bpy.context.view_layer.update()
-	scene.render.fps = MINE_FPS
-	clips = {
-		"idle": [(-1, 0.0), (-1, 0.012), (-1, 0.0)],
-		"walk": [(f, 0.0) for f in range(8)] + [(0, 0.0)],
-		"mine": [("m", f) for f in range(8)] + [("m", 0)],
-	}
-	for name, frames in clips.items():
-		act = bpy.data.actions.new(name)
-		for p in pivots:
-			p.animation_data_create()
-			p.animation_data.action = act
-		for i, (f, bob) in enumerate(frames):
-			if f == "m":
-				g["mine_pose"](bob)
-			else:
-				g["pose"](f)
-				S["pelvis"].location.z -= bob
-			_keyframe(pivots, S["pelvis"], i + 1)
-		for p in pivots:  # push the action into its own NLA track so all three are exported
-			ad = p.animation_data
-			tr = ad.nla_tracks.new()
-			tr.name = name
-			tr.strips.new(name, 1, ad.action)
-			ad.action = None
-	scene.frame_start, scene.frame_end = 1, 9
+	import colonist_model
+	import colonist_motion
+
+	rig = colonist_model.build()
+	colonist_motion.animate(rig)
 	path = _out("characters", "colonist")
-	bpy.ops.object.select_all(action="DESELECT")
-	for o in scene.collection.all_objects:
-		if o.type == "MESH" and (max(o.dimensions) > 3.0 or len(o.data.materials) == 0):
-			continue  # the render scene's shadow-catcher ground
-		if o.type in ("MESH", "EMPTY"):
-			o.select_set(True)
-	bpy.context.view_layer.objects.active = root
-	bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", use_selection=True, export_yup=True,
-		export_apply=True, export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
-		export_image_format="JPEG")
+	bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_yup=True,
+		export_animations=True, export_animation_mode="NLA_TRACKS", export_force_sampling=True,
+		export_frame_range=False, export_def_bones=False, export_vertex_color="ACTIVE")
 	print("exported", path, os.path.getsize(path) // 1024, "KB")
 
 

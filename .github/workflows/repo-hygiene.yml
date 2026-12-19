@@ -3,24 +3,56 @@ name: Repo hygiene
 on:
   pull_request:
     branches: [main]
+    types: [opened, edited, synchronize, reopened]
   workflow_dispatch:
+
+concurrency:
+  group: repo-hygiene-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
 
 permissions:
   contents: read
   issues: read
+  pull-requests: read
 
 jobs:
-  hygiene:
+  conventional-pr:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
+      - name: Validate Conventional Commit PR title
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+          HEAD_REF: ${{ github.head_ref }}
+        run: |
+          echo "PR title: $PR_TITLE"
+          echo "Head branch: $HEAD_REF"
+          if ! echo "$PR_TITLE" | grep -qE '^(feat|fix|chore|docs|test|refactor|perf|ci|build|style|revert)(\([a-zA-Z0-9_./-]+\))?!?: .+'; then
+            echo "::error::PR title must follow Conventional Commits format, e.g. 'feat(power): add pole link range' or 'fix(save): guard missing slot'."
+            exit 1
+          fi
+          if ! echo "$HEAD_REF" | grep -qE '^(feat|fix|chore|docs|test|refactor|perf|ci|build|style|revert|release-please)/'; then
+            echo "::warning::Branch '$HEAD_REF' does not use a conventional prefix (feat/, fix/, chore/, docs/, test/, refactor/, perf/, ci/)."
+          fi
+          echo "Conventional Commit PR title OK."
 
+  hygiene:
+    if: github.event_name != 'pull_request' || github.event.action != 'edited'
+    runs-on: ubuntu-latest
+    steps:
       - name: Check for scratch screenshots or Python bytecode
         if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
         run: |
-          bad=$(git diff --name-only --diff-filter=ACMR "origin/${{ github.base_ref }}...HEAD" | grep -E '(^|/)tmp_.*\.png(\.import)?$|(^|/)__pycache__/|\.pyc$' || true)
+          # Note: GitHub's pulls/{n}/files endpoint caps at 3000 files.
+          files=$(gh api --paginate "repos/${REPO}/pulls/${PR_NUMBER}/files" --jq '.[] | select(.status != "removed") | .filename') || {
+            echo "::error::Could not list PR #${PR_NUMBER} files."
+            exit 1
+          }
+          bad=$(printf '%s\n' "$files" | grep -E '(^|/)tmp_.*\.png(\.import)?$|(^|/)__pycache__/|\.pyc$' || true)
           if [ -n "$bad" ]; then
             echo "::error::Scratch screenshots or Python bytecode committed in this PR:"
             echo "$bad"
@@ -28,11 +60,41 @@ jobs:
           fi
           echo "No scratch screenshots or .pyc files added."
 
+      - uses: actions/checkout@v7
+        if: github.event_name == 'pull_request'
+
+      # tools/local-compute.ps1 gates every local Godot and Blender job, so a broken script stalls all agents.
+      # It targets Windows PowerShell 5.1, but parsing and the analyzer's error rules work on Linux pwsh.
+      - name: Parse and analyze PowerShell tools
+        if: github.event_name == 'pull_request'
+        shell: pwsh
+        run: |
+          $failed = $false
+          foreach ($file in Get-ChildItem -Path tools -Recurse -Filter *.ps1) {
+            $parseErrors = $null
+            [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$null, [ref]$parseErrors) | Out-Null
+            foreach ($e in $parseErrors) {
+              $failed = $true
+              Write-Output "::error file=$($file.FullName),line=$($e.Extent.StartLineNumber)::$($e.Message)"
+            }
+          }
+          if (Get-Module -ListAvailable -Name PSScriptAnalyzer) {
+            foreach ($d in Invoke-ScriptAnalyzer -Path tools -Recurse -Severity Error) {
+              $failed = $true
+              Write-Output "::error file=$($d.ScriptPath),line=$($d.Line)::$($d.RuleName): $($d.Message)"
+            }
+          } else {
+            Write-Output "::warning::PSScriptAnalyzer is not installed on this runner; only parsing was checked."
+          }
+          if ($failed) { exit 1 }
+          Write-Output "PowerShell tools parse and pass the analyzer's error rules."
+
       - name: Warn on open issues missing routing labels
         env:
           GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
         run: |
-          gh issue list --repo "${{ github.repository }}" --state open --limit 300 --json number,title,labels > issues.json
+          gh issue list --repo "$REPO" --state open --limit 300 --json number,title,labels > issues.json
           python3 - <<'EOF'
           import json
           issues = json.load(open("issues.json", encoding="utf-8"))
