@@ -133,6 +133,9 @@ func _physics_process(delta: float) -> void:
 	var dir := Vector2.ZERO
 	if build_state != BuildState.MENU and not blocked:  # in the menu the movement keys move the focus instead
 		dir = Input.get_vector(_prefix + "left", _prefix + "right", _prefix + "up", _prefix + "down")
+		var cam := get_viewport().get_camera_3d() as CameraRig
+		if cam != null:
+			dir = cam.map_move_input(dir)
 	if panel_open:
 		_process_panel()
 	if world:
