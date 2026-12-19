@@ -723,12 +723,72 @@ def _grow_dome(k):
 	k.cyl("tank_pipe", 0.05, 0.7, (0.85, 0.2, 0.5), dark, rot=(0, math.pi / 2, 0), seg=10)
 
 
+def _power_pole(k):
+	hull = k.finish("ivory", IVORY)
+	trim = k.finish("slate", CHARCOAL)
+	orange = k.finish("orange", ORANGE)
+	soil = k.mat("soil", (0.53, 0.39, 0.26), rough=1.0)
+	status = k.mat("emit_status", (0.30, 1.0, 0.16), emit=1.4)
+	lamp_height = 2.64
+
+	k.cyl("soil_pad", 0.58, 0.06, (0, 0, 0.03), soil, seg=9, r2=0.49, bevel=0)
+	k.box("foot", (0.69, 0.69, 0.14), (0, 0, 0.12), trim, bevel=0.025)
+	k.cyl("socket", 0.25, 0.5, (0, 0, 0.42), hull, seg=12, r2=0.21)
+	k.cyl("stripe", 0.215, 0.11, (0, 0, 0.71), orange, seg=12)
+	k.cyl("mast", 0.194, 1.68, (0, 0, 1.58), hull, seg=12, r2=0.166)
+	for height in (0.89, 0.97, 1.05):
+		k.box("vent", (0.12, 0.03, 0.04), (0, -0.18, height), trim, bevel=0)
+	for height in (2.40, 2.88):
+		k.cyl("collar", 0.315, 0.12, (0, 0, height), trim, seg=16)
+	k.cyl("lens", 0.245, 0.38, (0, 0, lamp_height), status, seg=16, bevel=0)
+	for x in (-0.25, 0.25):
+		k.cyl("guard", 0.036, 0.38, (x, 0, lamp_height), trim, seg=8, bevel=0)
+	k.cyl("cap", 0.288, 0.18, (0, 0, 3.01), orange, seg=16, r2=0.25, bevel=0.03)
+
+	# One static mesh lets all pieces sharing a finish use a single surface.
+	bpy.ops.object.select_all(action="SELECT")
+	bpy.ops.object.convert(target="MESH")
+	bpy.ops.object.join()
+	pole = bpy.context.active_object
+	pole.name = "power_pole"
+	bpy.ops.object.transform_apply(location=True, rotation=True, scale=True)
+	k.objs = [pole]
+	k.empty("lamp_status", (0, 0, lamp_height))
+
+
+def _power_cable(k):
+	segments, sides = 12, 6
+	radius, sag = 0.032, 0.36
+	vertices, faces = [], []
+	for ring in range(segments + 1):
+		t = ring / segments
+		# Parallel rings keep the ends flush and the diameter fixed when Godot scales +Z (Blender -Y).
+		height = -4 * sag * t * (1 - t)
+		for side in range(sides):
+			angle = math.tau * side / sides
+			vertices.append((radius * math.cos(angle), -t, height + radius * math.sin(angle)))
+			if ring:
+				a = (ring - 1) * sides + side
+				b = (ring - 1) * sides + (side + 1) % sides
+				faces.append((a, b, b + sides, a + sides))
+	mesh = bpy.data.meshes.new("power_cable")
+	mesh.from_pydata(vertices, [], faces)
+	mesh.materials.append(k.finish("insulation", CHARCOAL))
+	for face in mesh.polygons:
+		face.use_smooth = True
+	cable = bpy.data.objects.new("power_cable", mesh)
+	bpy.context.scene.collection.objects.link(cable)
+	k.objs.append(cable)
+
+
+
 BUILDERS = {"crate": _crate, "smelter": _smelter, "drill": _drill, "drone_hub": _drone_hub, "solar": _solar,
 	"battery": _battery, "refinery": _refinery, "fabricator": _fabricator,
 	"crash_pod": _crash_pod, "drone": _drone,
 	"vein_extractor": _vein_extractor, "grow_dome": _grow_dome,
 	"shore_pump": _shore_pump, "silo": _silo, "burner_gen": _burner_gen,
-	"habitat": _habitat, "signal_spire": _signal_spire}
+	"habitat": _habitat, "signal_spire": _signal_spire,
+	"power_pole": _power_pole, "power_cable": _power_cable}
 
 
 def build(name):

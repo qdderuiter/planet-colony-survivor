@@ -2723,6 +2723,23 @@ func _check_building_detail(model: Node3D, box: AABB, id: String) -> void:
 	check(vertices <= 3 * BUILDING_BASE_TRIANGLES[id] * BUILDING_DETAIL_LIMIT, id + " stays within 1.5x its triangle count")
 
 
+func _check_power_pole(model: Node3D, box: AABB) -> void:
+	const MAX_HEIGHT_CELLS := 3
+	var half_cell := Space.CELL_M / 2.0
+	check(Buildings.size_of("power_pole", 0) == Vector2i.ONE and absf(box.position.y) < GROUND_TOLERANCE_M
+		and box.position.x >= -half_cell and box.end.x <= half_cell and box.position.z >= -half_cell
+		and box.end.z <= half_cell and box.end.y <= MAX_HEIGHT_CELLS * Space.CELL_M, "pole fits one grounded cell and the height limit")
+	check(model.find_child("lamp_status", true, false) != null and ModelLoader.find_animation_player(model) == null,
+		"pole has a lamp anchor and no baked animation")
+	var lamps := 0
+	for part in ModelLoader.mesh_instances(model):
+		for surface in part.mesh.get_surface_count():
+			var material := part.get_active_material(surface) as StandardMaterial3D
+			if material != null and material.resource_name == "emit_status" and material.emission_enabled:
+				lamps += 1
+	check(lamps == 1, "pole has one emissive status surface for runtime recolouring")
+
+
 ## Every deposit, tree, building and the drone has a glTF model that loads and is a sane size.
 func _test_models() -> void:
 	check(FileAccess.file_exists("res://docs/art-direction/mockups/281.png"), "approved rock mockup is present")
@@ -2741,6 +2758,7 @@ func _test_models() -> void:
 	for b: String in Buildings.DEFS:
 		if Buildings.DEFS[b].has("model"):  # no "model" = code-built stopgap (see _test_building_data)
 			paths.append(Buildings.DEFS[b].model)
+	paths.append("res://assets/models/buildings/power_cable.glb")
 	paths.append(Buildings.DRONE_MODEL)
 	paths.append(Characters.MODEL)
 	for path in paths:
@@ -2758,6 +2776,11 @@ func _test_models() -> void:
 		var id := path.get_file().get_basename()
 		if id in BUILDING_BASE_TRIANGLES:
 			_check_building_detail(m, box, id)
+		elif id == "power_pole":
+			_check_power_pole(m, box)
+		elif id == "power_cable":
+			check(is_zero_approx(box.position.z) and is_equal_approx(box.end.z, 1.0) and box.position.y < -box.end.y,
+				"cable starts at the origin and droops over one metre along +Z")
 		elif id == "drone_hub":
 			check(Buildings.size_of(id, 0) == Vector2i.ONE, "drone hub occupies one cell")
 			_check_drone_anchor(m, "lamp_hub", Vector3(0, 1.4, -0.1))
