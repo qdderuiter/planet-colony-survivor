@@ -63,6 +63,8 @@ var _info_text: Array[String] = []
 var _help: Label
 var goal_overlay: GoalOverlay
 var _weather_label: Label
+var _forecast_chip: Button
+var _forecast_days: Array[Dictionary] = []
 var colony_log: ColonyLog
 var settler_card: SettlerCard
 var work_panel: WorkPanel
@@ -179,12 +181,68 @@ func _build_weather_label() -> void:
 	_weather_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_weather_label.add_theme_color_override("font_color", Color(1.0, 0.82, 0.5))
 	add_child(_weather_label)
+	_forecast_chip = Button.new()
+	_forecast_chip.name = "WeatherForecastChip"
+	_forecast_chip.flat = false
+	_forecast_chip.focus_mode = Control.FOCUS_NONE
+	_forecast_chip.custom_minimum_size = Vector2(96, 36)
+	_forecast_chip.size = Vector2(96, 36)
+	_forecast_chip.add_theme_stylebox_override("normal", _glass(6, 0.65))
+	_forecast_chip.add_theme_stylebox_override("hover", _glass(6, 0.82))
+	_forecast_chip.add_theme_stylebox_override("pressed", _glass(6, 0.9))
+	_forecast_chip.pressed.connect(func() -> void:
+		if not players.is_empty():
+			players[0].log_open = true
+	)
+	_forecast_chip.draw.connect(_draw_forecast_chip)
+	add_child(_forecast_chip)
 
 
 func _update_weather() -> void:
 	var text := Weather.status_now()
 	_weather_label.text = text
 	_weather_label.visible = text != ""
+	var day := GameClock.day_number() if GameClock != null else 1
+	_forecast_days = Weather.forecast(day, 3)
+	var tips: Array[String] = []
+	for entry in _forecast_days:
+		tips.append(Weather.forecast_tooltip(entry))
+	_forecast_chip.tooltip_text = "\n".join(tips)
+	var anchor_x := top_bar.position.x + top_bar.size.x + 12.0 if top_bar != null else 16.0
+	_forecast_chip.position = Vector2(anchor_x, TopBar.TOP + 1.0)
+	_forecast_chip.queue_redraw()
+
+
+func _draw_forecast_chip() -> void:
+	var slots: int = maxi(1, _forecast_days.size())
+	for i in range(slots):
+		var entry: Dictionary = _forecast_days[i] if i < _forecast_days.size() else {}
+		var id := str(entry.get("primary_id", ""))
+		var c := Vector2(20.0 + i * 28.0, 18.0)
+		match id:
+			"dust_storm":
+				_forecast_chip.draw_circle(c, 8.0, Color(0.86, 0.52, 0.24))
+				_forecast_chip.draw_line(c + Vector2(-9, 3), c + Vector2(9, 3), Color(0.98, 0.78, 0.52), 2.0)
+			"rain":
+				_forecast_chip.draw_circle(c + Vector2(0, -3), 7.0, Color(0.62, 0.74, 0.88))
+				_forecast_chip.draw_line(c + Vector2(-4, 5), c + Vector2(-6, 9), Color(0.55, 0.82, 1.0), 2.0)
+				_forecast_chip.draw_line(c + Vector2(2, 5), c + Vector2(0, 9), Color(0.55, 0.82, 1.0), 2.0)
+			"aurora":
+				_forecast_chip.draw_arc(c + Vector2(0, 4), 9.0, PI, TAU, 12, Color(0.42, 0.96, 0.76), 2.5)
+			"meteor_shower":
+				_forecast_chip.draw_line(c + Vector2(-7, -7), c + Vector2(6, 6), Color(1.0, 0.85, 0.55), 2.5)
+				_forecast_chip.draw_circle(c + Vector2(6, 6), 3.0, Color(1.0, 0.96, 0.8))
+			"jungle_bloom":
+				_forecast_chip.draw_circle(c, 8.0, Color(0.48, 0.88, 0.45))
+			"fog":
+				_forecast_chip.draw_line(c + Vector2(-8, -3), c + Vector2(8, -3), Color(0.88, 0.92, 0.96), 2.0)
+				_forecast_chip.draw_line(c + Vector2(-6, 2), c + Vector2(6, 2), Color(0.76, 0.82, 0.88), 2.0)
+			_:
+				# Sun icon for clear sky / no event within 3 days.
+				_forecast_chip.draw_circle(c, 6.0, Color(1.0, 0.86, 0.36))
+				for r in range(8):
+					var ang := r * TAU / 8.0
+					_forecast_chip.draw_line(c + Vector2.from_angle(ang) * 8.0, c + Vector2.from_angle(ang) * 11.0, Color(1.0, 0.9, 0.45), 1.5)
 
 
 ## Connects the colony log: the goal line, the toasts and the L panel (player 1 must exist).

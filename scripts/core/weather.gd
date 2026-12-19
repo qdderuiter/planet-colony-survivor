@@ -198,6 +198,61 @@ static func status_text(seed_value: int, hours: float) -> String:
 	return ""
 
 
+## Pure forecast for the next `n` days after `day` (day + 1 .. day + n) using `seed_value`.
+## Each entry: {day, events: [{id, name, start, hours, solar, grow, water, good, note}], primary_id}.
+static func forecast_for(seed_value: int, day: int, n := 3) -> Array[Dictionary]:
+	var out: Array[Dictionary] = []
+	for offset in range(1, n + 1):
+		var d := day + offset
+		var events: Array[Dictionary] = []
+		var primary_id := ""
+		for id: String in EVENTS:
+			if is_on_day(seed_value, id, d):
+				var e: Dictionary = EVENTS[id]
+				events.append({
+					"id": id,
+					"name": str(e.name),
+					"start": float(e.start),
+					"hours": float(e.hours),
+					"solar": float(e.solar),
+					"grow": float(e.get("grow", 1.0)),
+					"water": int(e.get("water", 0)),
+					"good": bool(e.good),
+					"note": str(e.note),
+				})
+		if not events.is_empty():
+			primary_id = str(events[0].id)
+			for ev in events:
+				if not bool(ev.good):
+					primary_id = str(ev.id)
+					break
+		out.append({"day": d, "events": events, "primary_id": primary_id})
+	return out
+
+
+## Next `n` days of weather using the current world seed.
+static func forecast(day: int, n := 3) -> Array[Dictionary]:
+	return forecast_for(world_seed, day, n)
+
+
+## Hover card text for a forecast day entry, listing start hour and solar/grow effects from the data row.
+static func forecast_tooltip(entry: Dictionary) -> String:
+	var d := int(entry.get("day", 1))
+	var events: Array = entry.get("events", [])
+	if events.is_empty():
+		return "Day %d: Clear sky (solar 100%%, grow 100%%)" % d
+	var lines: Array[String] = ["Day %d:" % d]
+	for ev in events:
+		var h := int(ev.start)
+		var m := int((float(ev.start) - float(h)) * 60.0)
+		var solar_pct := roundi(float(ev.solar) * 100.0)
+		var grow_pct := roundi(float(ev.grow) * 100.0)
+		lines.append("%s at %02d:%02d — solar %d%%, grow %d%% (%s)" % [
+			str(ev.name), h, m, solar_pct, grow_pct, str(ev.note)
+		])
+	return "\n".join(lines)
+
+
 ## Today and the days before it that a run of event `id` could still have begun on.
 static func _days_back(id: String, today: int) -> Array[int]:
 	var out: Array[int] = []

@@ -3309,6 +3309,39 @@ func _test_weather() -> void:
 	check(Weather.trickle(seed_value, aurora_mid) > 0.0 and Weather.trickle(seed_value, noon) == 0.0, "the aurora trickle-charges batteries only while it is on")
 	check(Weather.intensity(seed_value, "aurora", Weather.start_hour("aurora", aurora_day) + 6.0) > 0.0, "an aurora runs past midnight")
 
+	# Forecast (#219): deterministic and matches actual event days for 20 seeds over 30 days.
+	var forecast_ok := true
+	for s in range(1, 21):
+		for d in range(1, 31):
+			var fc := Weather.forecast_for(s, d, 3)
+			if fc.size() != 3:
+				forecast_ok = false
+				break
+			for i in range(3):
+				var target_day := d + i + 1
+				var entry: Dictionary = fc[i]
+				if int(entry.day) != target_day:
+					forecast_ok = false
+					break
+				var listed_ids: Array[String] = []
+				for ev in entry.events:
+					listed_ids.append(str(ev.id))
+				for id: String in Weather.EVENTS:
+					var expected := Weather.is_on_day(s, id, target_day)
+					if (id in listed_ids) != expected:
+						forecast_ok = false
+						break
+	check(forecast_ok, "Weather.forecast matches actual event days for 20 seeds over 30 days")
+	var old_seed := Weather.world_seed
+	Weather.world_seed = 42
+	check(Weather.forecast(1, 3) == Weather.forecast_for(42, 1, 3), "Weather.forecast uses world_seed deterministically")
+	Weather.world_seed = old_seed
+	var storm_fc := Weather.forecast_for(42, storm_day - 1, 1)[0]
+	var tip := Weather.forecast_tooltip(storm_fc)
+	check("06:00" in tip and "solar 30%" in tip and "grow 100%" in tip, "forecast tooltip lists start hour, solar and grow effects (%s)" % tip)
+	var empty_tip := Weather.forecast_tooltip({"day": 1, "events": [], "primary_id": ""})
+	check("Clear sky" in empty_tip and "solar 100%" in empty_tip, "empty forecast day shows clear sky tooltip (%s)" % empty_tip)
+
 	var wl := WorldLight.new()
 	add_child(wl)
 	wl.set_daylight(1.0)
