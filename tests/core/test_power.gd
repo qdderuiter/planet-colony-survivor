@@ -8,6 +8,7 @@ func run() -> bool:
 	await _test_sums_count_every_building()
 	await _test_networks_follow_connects()
 	await _test_spare_power_charges_spire()
+	await _test_power_returns()
 	return true
 
 
@@ -18,6 +19,10 @@ const SCATTER_SEED := 7
 const SCATTER_TRIES := 220
 const SCATTER_REACH := 30  # cells round the pod
 const SCATTER_MIN_NETS := 10  # fewer would test little
+const STEP := 0.25  # game seconds per step of a colony run by hand
+const WORK_SECONDS := 20.0  # long enough for every powered building to get something done
+const BURNERS := 6  # enough to feed one of every powered building at full speed
+const SPINE := 4  # the row of the pole block that the cable runs along
 
 
 ## Power poles: networks by cable, pole reach and link, separate networks, saves.
@@ -317,3 +322,148 @@ func _test_spare_power_charges_spire() -> void:
 	check(is_equal_approx(client_speed, host_speed) and is_equal_approx(client_gain, host_speed * BOOST_STEP) and is_equal_approx(loaded.charge, saved_charge),
 		"a co-op client charges at the host's speed (%.2f, %.2f) and a save keeps the charge" % [client_speed, host_speed])
 	await _free_run(main)
+
+
+## #1259: after a power cut everything goes on by itself, without a press.
+func _test_power_returns() -> void:
+	print("Buildings go on when the power comes back")
+	PowerGrid.new_world_legacy = false
+	var main := await _fresh_run()
+	PowerGrid.new_world_legacy = true
+	var world: World = main.world
+	for item: String in Items.ITEMS:
+		world.note_item(item)
+	var block := _open_block(world, POLE_BLOCK, 8)
+	check(block.x >= 0, "found open ground for the power cut test")
+	if block.x < 0:
+		main.queue_free()
+		return
+	var at := func(x: int, y: int) -> Vector2i: return block + Vector2i(x, y)
+	GameClock.set_speed_index(1)  # drones stand still while paused
+	var handoff := GameSettings.adjacent_handoff
+	GameSettings.adjacent_handoff = false  # only drones may fill the crate
+
+	# A burner, a cable and a smelter with ore.
+	var burner := world.place_building("burner_gen", at.call(0, 0)) as BurnerGen
+	var cut: Vector2i = at.call(burner.size.x, 0)
+	for x in range(burner.size.x, 6):
+		world.place_building(Buildings.CABLE, at.call(x, 0))
+	var smelter := world.place_building("smelter", at.call(6, 0)) as Machine
+	smelter.inputs = {"iron_ore": 10}
+	burner.deliver("coal", 1)
+	_run_colony(world, STEP)
+	burner._left = 1.0  # the unit burning now is nearly gone and the hopper is empty
+	_run_colony(world, WORK_SECONDS)
+	var stopped := smelter.status_state() == Building.State.NO_POWER and smelter.made == 0
+	burner.deliver("coal", 5)
+	_run_colony(world, WORK_SECONDS)
+	check(stopped and smelter.made > 0 and smelter.status() == "",
+		"a smelter with ore that stopped without power goes on when the grid has power again (%d made)" % smelter.made)
+
+	# A cut cable, then a battery that runs empty and charges again.
+	smelter.inputs = {"iron_ore": 10}
+	world.remove_building(cut)
+	var made := smelter.made
+	_run_colony(world, WORK_SECONDS)
+	var unlinked := smelter.link_text() == Building.NO_LINK_TEXT and smelter.made == made
+	world.lay_cable([cut] as Array[Vector2i])
+	_run_colony(world, WORK_SECONDS)
+	var relaid := smelter.made > made
+	smelter.inputs = {"iron_ore": 10}
+	var battery := world.place_building("battery", at.call(burner.size.x, 1))
+	burner.fuel = {}
+	burner._left = 0.0
+	battery.set("charge", 2.0)
+	_run_colony(world, WORK_SECONDS)
+	var drained: bool = battery.get("charge") == 0.0 and smelter.status_state() == Building.State.NO_POWER
+	made = smelter.made
+	burner.deliver("coal", 5)
+	_run_colony(world, WORK_SECONDS)
+	check(unlinked and relaid and drained and float(battery.get("charge")) > 0.0 and smelter.made > made,
+		"it goes on after its cable is cut and laid again, and after an empty battery charges again (%s)" % [[unlinked, relaid, drained]])
+
+	# One of every building that uses power, on a second cable. Placement rules don't matter to power.
+	for b: Building in world.buildings.values():
+		if Rect2i(block, POLE_BLOCK).has_point(b.cell):
+			world.remove_building(b.cell)
+	var burners: Array[BurnerGen] = []
+	for i in BURNERS:
+		burners.append(world.place_building("burner_gen", at.call(i * 2, SPINE + 1)) as BurnerGen)
+	for x in POLE_BLOCK.x:
+		world.place_building(Buildings.CABLE, at.call(x, SPINE))
+	var users: Array[Building] = []
+	var iron: Dictionary = world.gen.deposits.values().filter(func(d: Dictionary) -> bool: return d.type == "iron")[0]
+	var x := 0
+	var under := BURNERS * 2  # x of the next building below the cable
+	for id: String in ["smelter", "refinery", "fabricator", "grow_dome", "drill_mk3", "vein_extractor", "shore_pump", "drone_hub", "habitat", "signal_spire"]:
+		var size := Buildings.size_of(id, 0)
+		var below := x + size.x > POLE_BLOCK.x
+		var spot: Vector2i = at.call(under, SPINE + 1) if below else at.call(x, SPINE - size.y)
+		if below:
+			under += size.x
+		else:
+			x += size.x
+		if id == "drill_mk3":
+			world.gen.deposits[spot] = iron.duplicate()
+		var b := world.place_building(id, spot)
+		users.append(b)
+		if b is VeinExtractor:
+			(b as VeinExtractor).ore = "iron"  # off a vein zone it has no ore
+		if b is Machine:
+			var takes: Dictionary = Recipes.RECIPES[(b as Machine).recipe]["in"]
+			for item: String in takes:
+				(b as Machine).inputs[item] = int(takes[item]) * 40
+		if b is SignalSpire:
+			(b as SignalSpire).from_save({"delivered": SignalSpire.NEEDS})
+	var hub: Building = users.filter(func(b: Building) -> bool: return b is DroneHub)[0]
+	var crate := world.place_building("crate", _spot_near(world, "crate", hub.cell))  # where the drones take the ore
+	var tested: Array = users.map(func(b: Building) -> Script: return b.get_script())
+	var untested: Array = Buildings.DEFS.keys().filter(func(id: String) -> bool:
+		return Buildings.def(id).get("power", 0) > 0 and not load(Buildings.def(id).script) in tested)
+	for gen in burners:
+		gen.deliver("coal", 5)
+	_run_colony(world, WORK_SECONDS)
+	for gen in burners:
+		gen.fuel = {}
+		gen._left = 0.0
+	_run_colony(world, STEP)
+	var before := users.map(func(b: Building) -> String: return _work_of(b, crate))
+	_run_colony(world, WORK_SECONDS)
+	var during := users.map(func(b: Building) -> String: return _work_of(b, crate))
+	var lit := users.filter(func(b: Building) -> bool: return b.power_ratio() > 0.0)
+	for gen in burners:
+		gen.deliver("coal", 5)
+	_run_colony(world, WORK_SECONDS)
+	var stuck: Array[String] = []
+	for i in users.size():
+		if _work_of(users[i], crate) == during[i]:
+			stuck.append(users[i].id)
+	check(untested.is_empty() and lit.is_empty() and before == during and stuck.is_empty(),
+		"every other building that uses power stops in a cut and goes on after it (stuck: %s, untested: %s)" % [stuck, untested])
+	GameSettings.adjacent_handoff = handoff
+	GameClock.set_speed_index(0)
+	await _free_run(main)
+
+
+## Runs the grid, every building and every drone for `seconds` of game time, as their frames do.
+func _run_colony(world: World, seconds: float) -> void:
+	for _i in ceili(seconds / STEP):
+		world.power.update(world.buildings.values(), STEP)
+		for b: Building in world.buildings.values():
+			b._step(STEP)
+			if b is DroneHub:
+				for drone: Drone in (b as DroneHub).drones:
+					drone._process(STEP)
+
+
+## Everything that moves while `b` works. A habitat makes nothing, so for it that is its power.
+func _work_of(b: Building, crate: Building) -> String:
+	if b is Machine:
+		return str([(b as Machine).made, (b as Machine).progress])
+	if b is SignalSpire:
+		return str((b as SignalSpire).charge)
+	if b is DroneHub:
+		return str([crate.storage.to_save(), (b as DroneHub).drones.map(func(d: Drone) -> Vector2: return d.global_position)])
+	if b is Habitat:
+		return str(b.power_ratio())
+	return str([b.storage.to_save(), b.get("_timer")])
