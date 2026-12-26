@@ -63,6 +63,7 @@ func _run_machine(m: Machine, seconds: float) -> void:
 ## A fresh seed-42 run: the main scene with every step built, or only the steps named in `build_only` and what they need.
 ## The colony has its survey map unless `with_map` is false, as a new game would (#476).
 func _fresh_run(build_only: Array[String] = [], with_map := true) -> Node:
+	_drop_loading_covers()
 	var main: Node = load("res://scenes/main.tscn").instantiate()
 	main.world_seed = 42
 	main.build_only = build_only
@@ -146,7 +147,16 @@ func _open_block(world: World, size: Vector2i, gap: int) -> Vector2i:
 ## Ends a run and waits until it is gone.
 func _free_run(main: Node) -> void:
 	main.queue_free()
+	_drop_loading_covers()
 	await get_tree().process_frame
+
+
+## A scene change in a test leaves its black cover on the root, where it would take every later mouse click.
+func _drop_loading_covers() -> void:
+	for layer: Node in get_tree().root.get_children():
+		if layer is CanvasLayer and layer.get_child_count() > 0 and layer.get_child(0) is ColorRect \
+				and (layer.get_child(0) as ColorRect).color == Transition.BACKGROUND:
+			layer.free()
 
 
 ## Presses `key` for `p` for one frame.

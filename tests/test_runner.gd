@@ -296,6 +296,7 @@ func _run_area(path: String) -> void:
 	if area == null:
 		return
 	_clear_test_saves()  # a save left by an earlier area (a day jump autosaves) would change what this one sees
+	area._drop_loading_covers()  # the last test of an earlier area may not have freed a run
 	var problems_before := _problem_count()
 	if FAILED_AREA_SELFTEST_ARG in OS.get_cmdline_user_args():
 		check(false, "failed on purpose")

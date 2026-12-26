@@ -10,6 +10,7 @@ const TIP_OFF_CENTRE_PX := 2.0  # a tip row has a whole px width and place, and 
 func run() -> bool:
 	await _test_menus()
 	await _test_loading_screen()
+	await _test_left_cover()
 	await _test_brand()
 	await _test_loading_tip()
 	await _test_frame_rate_limits()
@@ -672,6 +673,17 @@ func _pad(button: JoyButton) -> void:
 func _frames() -> void:
 	for i in 2:
 		await get_tree().process_frame
+
+
+## #1254: a cover left by a scene change does not outlive the test that made it.
+func _test_left_cover() -> void:
+	print("Left loading cover")
+	var cover := Transition.cover(false)
+	get_tree().root.add_child(cover)
+	var run := Node.new()
+	add_child(run)
+	await _free_run(run)
+	check(not is_instance_valid(cover), "ending a test's run frees the loading cover it left on the root")
 
 
 ## #725: behind a loading screen a run is built over several frames, and the planet turns and reacts.

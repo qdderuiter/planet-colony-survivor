@@ -441,7 +441,6 @@ func _test_tutorial_hides_save_tip() -> void:
 
 ## #1232: the loading lesson teaches one way, face the smelter, press use and pick the ore in the panel.
 func _test_tutorial_loads_with_space() -> void:
-	_drop_loading_covers()
 	var main := await _tutorial_run()
 	var level: Tutorial = main.tutorial
 	var world: World = main.world
@@ -593,14 +592,6 @@ func _test_tutorial_names_next_cancel() -> void:
 
 
 # --- Helpers ------------------------------------------------------------------
-
-## The scene changes of earlier tests leave their black cover on the root, where it takes every mouse click.
-func _drop_loading_covers() -> void:
-	for layer: Node in get_tree().root.get_children():
-		if layer is CanvasLayer and layer.get_child_count() > 0 and layer.get_child(0) is ColorRect \
-				and (layer.get_child(0) as ColorRect).color == Transition.BACKGROUND:
-			layer.free()
-
 
 func _stand(p: Player, cell: Vector2i, facing: Vector2) -> void:
 	p.global_position = p.world.center_of(cell)

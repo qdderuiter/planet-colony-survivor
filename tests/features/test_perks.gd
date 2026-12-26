@@ -32,10 +32,6 @@ func _test_perk_cards() -> void:
 		return card.shown_perks().size() == (2 if card == sel.selected else 0))
 	var other: CharacterCard = sel.cards[2]
 	var at := other.get_global_rect().get_center()
-	# an earlier area can leave a loading cover on the root, and it would take the pointer
-	for cover in get_tree().root.get_children().filter(func(n: Node) -> bool: return n is CanvasLayer):
-		cover.queue_free()
-	await get_tree().process_frame
 	_mouse(at, false)
 	await get_tree().process_frame
 	var hover_keeps: bool = other.shown_perks().is_empty() and sel.selected != other
